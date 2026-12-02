@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>畫筆</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-select: none; font: 14px "Microsoft JhengHei", sans-serif; }
+  body.board { background: #fff; }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  .tools { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; background: rgba(27,34,48,.92); padding: 6px 10px; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.4); z-index: 5; }
+  .tools button { background: #2c3746; color: #fff; border: 1px solid #3a4757; border-radius: 6px; height: 36px; min-width: 40px; cursor: pointer; font-size: 15px; }
+  .tools button.on { border-color: #f7b733; background: #3d4a5c; }
+  .sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; align-self: center; }
+  .sw.on { outline: 3px solid #f7b733; }
+  .tip { color: #c9d4e2; align-self: center; font-size: 12px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<img id="bg" alt="">
+<canvas id="c"></canvas>
+<div class="tools" id="tools">
+  <button data-t="pen" class="on" title="畫筆">✏</button>
+  <button data-t="hl" title="螢光筆">🖍</button>
+  <button data-t="arrow" title="箭頭">➜</button>
+  <button data-t="rect" title="框線">▭</button>
+  <button data-t="eraser" title="橡皮擦">🧽</button>
+  <span class="sw on" data-c="#ff2d2d" style="background:#ff2d2d"></span>
+  <span class="sw" data-c="#1e90ff" style="background:#1e90ff"></span>
+  <span class="sw" data-c="#2edc5a" style="background:#2edc5a"></span>
+  <span class="sw" data-c="#111111" style="background:#111"></span>
+  <button id="clear" title="全部清除">🗑</button>
+  <button id="done" title="回到螢幕（Esc）">✔ 完成</button>
+  <span class="tip">Esc 或 F10／F11 回到螢幕</span>
+</div>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const K = q.get('k'), SID = q.get('s'), mode = q.get('mode') || 'pen';
+  const api = (name, body) => fetch('/api/' + name + '?k=' + encodeURIComponent(K), { method: body ? 'POST' : 'GET', headers: { 'X-Session': SID, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  let tool = 'pen', color = '#ff2d2d', strokes = [], cur = null;
+  if (mode === 'board') document.body.classList.add('board');
+  else api('frame_get').then((r) => { const img = (r.data || {}).img; if (img) document.getElementById('bg').src = img; });
+  function size() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; draw(); }
+  addEventListener('resize', size);
+  function draw() {
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const s of strokes) {
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = s.c; ctx.fillStyle = s.c;
+      ctx.lineWidth = s.t === 'hl' ? 26 : 5; ctx.globalAlpha = s.t === 'hl' ? 0.35 : 1;
+      const p = s.p;
+      if (s.t === 'rect') { ctx.strokeRect(p[0][0], p[0][1], p[p.length - 1][0] - p[0][0], p[p.length - 1][1] - p[0][1]); }
+      else if (s.t === 'arrow') {
+        const [x0, y0] = p[0], [x1, y1] = p[p.length - 1], a = Math.atan2(y1 - y0, x1 - x0), L = 22;
+        ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - L * Math.cos(a - 0.45), y1 - L * Math.sin(a - 0.45)); ctx.lineTo(x1 - L * Math.cos(a + 0.45), y1 - L * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
+      } else { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (const q2 of p) ctx.lineTo(q2[0], q2[1]); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const p = [e.clientX, e.clientY];
+    if (tool === 'eraser') { strokes = strokes.filter((s) => !s.p.some((q2) => Math.hypot(q2[0] - p[0], q2[1] - p[1]) < 20)); draw(); cur = { erase: true }; return; }
+    cur = { t: tool, c: color, p: [p] }; strokes.push(cur);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!cur) return;
+    const p = [e.clientX, e.clientY];
+    if (cur.erase) { strokes = strokes.filter((s) => !s.p.some((q2) => Math.hypot(q2[0] - p[0], q2[1] - p[1]) < 20)); draw(); return; }
+    if (cur.t === 'arrow' || cur.t === 'rect') cur.p = [cur.p[0], p]; else cur.p.push(p);
+    draw();
+  });
+  cv.addEventListener('pointerup', () => { cur = null; });
+  document.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { tool = b.dataset.t; document.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }));
+  document.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { color = b.dataset.c; document.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x === b)); }));
+  document.getElementById('clear').addEventListener('click', () => { strokes = []; draw(); });
+  const done = () => api('native_event', { type: 'overlay_closed', data: mode }).finally(() => { if (window.pywebview) window.close(); });
+  document.getElementById('done').addEventListener('click', closeMe);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'F10' || e.key === 'F11') { e.preventDefault(); closeMe(); } });
+  function closeMe() { api('native_event', { type: 'overlay_close', data: mode }); }
+  void done;
+  size();
+})();
+</script>
+</body>
+</html>

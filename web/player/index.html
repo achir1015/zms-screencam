@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教材</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="title">教材</h1>
+  <span id="author" class="meta"></span>
+  <span class="sp"></span>
+  <span id="score" class="score hidden"></span>
+  <button id="toc-btn" class="tbtn" title="目錄">☰ 目錄</button>
+</header>
+<main class="wrap">
+  <aside class="toc" id="toc">
+    <h2>目錄</h2>
+    <ol id="toc-list"></ol>
+    <div id="files" class="files hidden"><h2>附件下載</h2><ul id="file-list"></ul></div>
+    <div id="about" class="about"></div>
+  </aside>
+  <section class="main">
+    <div class="vbox">
+      <video id="v" controls playsinline preload="metadata"></video>
+      <div class="quiz hidden" id="quiz">
+        <div class="qcard">
+          <div class="qhead">❓ 測驗</div>
+          <div class="qq" id="qq"></div>
+          <div class="qopts" id="qopts"></div>
+          <div class="qres" id="qres"></div>
+          <div class="qacts">
+            <button id="qskip" class="ghost">略過此題</button>
+            <button id="qsubmit">送出答案</button>
+            <button id="qgo" class="hidden">繼續閱讀 ▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="nav">
+      <button id="prev">⏮ 上一段</button>
+      <span id="seg" class="segname"></span>
+      <button id="next">下一段 ⏭</button>
+      <label class="spd">速度 <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+    </div>
+  </section>
+</main>
+<footer class="foot" id="foot"></footer>
+<script src="data.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

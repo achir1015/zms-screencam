@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>資料助秘簡報與螢幕錄影</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="splash" class="screen show">
+  <img src="assets/icon.png" alt="" class="splash-logo">
+  <h1>資料助秘簡報與螢幕錄影</h1>
+  <p id="splash-msg">啟動中，正在準備資料庫…</p>
+  <div class="spinner"></div>
+</div>
+
+<div id="login" class="screen">
+  <div class="login-card">
+    <img src="assets/icon.png" alt="" class="login-logo">
+    <h1>資料助秘簡報與螢幕錄影</h1>
+    <p class="sub" id="login-sub">請登入</p>
+    <div id="login-form"></div>
+    <p class="credit" id="credit"></p>
+  </div>
+</div>
+
+<!-- ============================================================ 教材清單 -->
+<div id="home" class="screen">
+  <header class="topbar">
+    <img src="assets/icon.png" class="tb-logo" alt="">
+    <div class="tb-title">資料助秘簡報與螢幕錄影</div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="home-mcp" title="讓 Claude 等 AI 助理用函數名稱幫您加字幕、動畫、索引">🤖 AI 助理（MCP）</button>
+    <button class="tbtn" id="home-guide" title="語音動態教學">🔊 語音教學</button>
+    <button class="tbtn" id="home-user">👤 <span class="uname"></span> ▾</button>
+  </header>
+  <div class="home-body">
+    <div class="quick" id="quick">
+      <button class="qcard rec" id="q-screen"><span class="qi">🖥</span><b>螢幕錄影</b><small>整個螢幕、視窗或框選範圍；講師影像、聲音、游標一起錄</small></button>
+      <button class="qcard ppt" id="q-slides"><span class="qi">📊</span><b>簡報錄影</b><small>PowerPoint／PDF 放映邊講邊錄，每張投影片自動建索引</small></button>
+      <button class="qcard cam" id="q-camera"><span class="qi">🎥</span><b>講師錄影</b><small>只錄攝影機與聲音（上課、說明、訪談）</small></button>
+      <button class="qcard imp" id="q-import"><span class="qi">📥</span><b>匯入影片</b><small>把現有的 MP4 等影片變成教材再編輯</small></button>
+    </div>
+    <div class="home-head">
+      <h2>我的教材</h2>
+      <div class="spacer"></div>
+      <input id="home-search" class="inp" placeholder="搜尋教材名稱" style="width:220px">
+    </div>
+    <div id="proj-grid" class="proj-grid"></div>
+  </div>
+</div>
+
+<!-- ============================================================ 錄影設定 -->
+<div id="recsetup" class="screen">
+  <header class="topbar">
+    <button class="tbtn" id="rs-back">◀ 返回</button>
+    <div class="tb-title" id="rs-title">螢幕錄影</div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="rs-guide">🔊 教學</button>
+  </header>
+  <div class="rs-body">
+    <div class="rs-left">
+      <div class="rs-preview" id="rs-preview">
+        <video id="rs-screen-pv" muted playsinline></video>
+        <video id="rs-cam-pv" muted playsinline></video>
+        <div class="rs-empty" id="rs-empty">按「選擇錄影畫面」挑整個螢幕或某個視窗</div>
+        <div class="rs-crop hidden" id="rs-crop"><i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i></div>
+      </div>
+      <div class="rs-meter"><span>🎤</span><div class="vu"><div id="rs-vu"></div></div><span id="rs-vu-txt" class="hint"></span></div>
+    </div>
+    <div class="rs-right">
+      <section class="rs-sec" id="rs-src">
+        <h4>① 錄什麼</h4>
+        <div class="seg" id="rs-mode"><button data-v="full" class="on">整個螢幕／視窗</button><button data-v="area">框選範圍</button></div>
+        <button class="btn primary" id="rs-pick">🖥 選擇錄影畫面…</button>
+        <p class="hint">會跳出「選擇要分享的內容」：選「整個螢幕」或某個視窗；要錄電腦播放的聲音，打開「共用系統音訊」。</p>
+      </section>
+      <section class="rs-sec">
+        <h4>② 講師影像與聲音</h4>
+        <label class="fld">攝影機<select id="rs-cam" class="inp"></select></label>
+        <div class="row"><label class="inline"><input type="checkbox" id="rs-cam-circle"> 圓形</label>
+          <label class="inline">位置 <select id="rs-cam-pos"><option value="br">右下</option><option value="bl">左下</option><option value="tr">右上</option><option value="tl">左上</option></select></label></div>
+        <label class="fld">麥克風<select id="rs-mic" class="inp"></select></label>
+        <div class="row"><label class="inline"><input type="checkbox" id="rs-sys" checked> 錄電腦播放的聲音</label><label class="inline"><input type="checkbox" id="rs-ns" checked> 降低雜音</label></div>
+      </section>
+      <section class="rs-sec">
+        <h4>③ 游標與畫質</h4>
+        <div class="row"><label class="inline"><input type="checkbox" id="rs-cur-track" checked> 記錄游標（之後可加光圈、點擊效果）</label></div>
+        <div class="row"><label class="inline">畫格 <select id="rs-fps"><option value="30">30 fps（最順）</option><option value="20">20 fps</option><option value="15" selected>15 fps（教材建議）</option><option value="10">10 fps（省空間）</option></select></label>
+          <label class="inline">畫質 <select id="rs-q"><option value="high">高</option><option value="mid" selected>標準</option><option value="low">省空間</option></select></label></div>
+        <label class="inline"><input type="checkbox" id="rs-countdown" checked> 開始前倒數 3 秒</label>
+      </section>
+      <div class="rs-go">
+        <button class="btn primary big" id="rs-start">● 開始錄影</button>
+        <p class="hint" id="rs-keys">錄影中：F9 分段、F10 畫筆、F11 白板、F12 結束、Ctrl＋F12 暫停／繼續</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 簡報放映（簡報錄影） -->
+<div id="present" class="screen">
+  <div class="pr-stage" id="pr-stage">
+    <canvas id="pr-canvas"></canvas>
+    <video id="pr-cam" muted playsinline class="hidden"></video>
+  </div>
+  <div class="pr-bar" id="pr-bar">
+    <span class="pr-rec" id="pr-rec">● 00:00</span>
+    <button class="pb" id="pr-prev" title="上一張（←、PageUp）">◀</button>
+    <span id="pr-page" class="pr-page">1 / 1</span>
+    <button class="pb" id="pr-next" title="下一張（→、空白鍵、PageDown）">▶</button>
+    <span class="sep"></span>
+    <button class="pb" data-tool="none" title="指標（Esc）">🖱</button>
+    <button class="pb" data-tool="pen" title="畫筆（P）">✏</button>
+    <button class="pb" data-tool="hl" title="螢光筆（H）">🖍</button>
+    <button class="pb" data-tool="laser" title="雷射筆（L）">🔴</button>
+    <button class="pb" data-tool="eraser" title="橡皮擦（E）">🧽</button>
+    <input type="color" id="pr-color" value="#ff2d2d" title="畫筆顏色">
+    <button class="pb" id="pr-clear" title="清除這張的筆跡（C）">🗑</button>
+    <button class="pb" id="pr-board" title="白板（W）">⬜</button>
+    <span class="sep"></span>
+    <button class="pb" id="pr-pause" title="暫停／繼續（Ctrl＋F12）">⏸</button>
+    <button class="pb stop" id="pr-stop" title="結束錄影（Esc 兩次、F12）">■ 結束</button>
+    <div class="pr-notes" id="pr-notes" title="備忘稿（只有您看得到，不會錄進去）"></div>
+  </div>
+  <div class="pr-thumbs hidden" id="pr-thumbs"></div>
+</div>
+
+<!-- ============================================================ 錄影中（網頁版／沒有浮動工具列時） -->
+<div id="recording" class="screen">
+  <div class="rc-box">
+    <div class="rc-dot"></div>
+    <div class="rc-time" id="rc-time">00:00</div>
+    <div class="rc-msg" id="rc-msg">錄影中…切換到要示範的畫面，錄好再回來按結束。</div>
+    <div class="row rc-acts">
+      <button class="btn big" id="rc-seg" title="F9">✂ 分段</button>
+      <button class="btn big" id="rc-pause" title="Ctrl＋F12">⏸ 暫停</button>
+      <button class="btn danger big" id="rc-stop" title="F12">■ 結束錄影</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 編輯器 -->
+<div id="editor" class="screen">
+  <header class="topbar">
+    <button class="tbtn" id="ed-back" title="回到教材清單">◀ 教材</button>
+    <input id="ed-name" class="proj-name" maxlength="120" title="教材名稱（點一下可以改）">
+    <nav class="menubar" id="menubar"></nav>
+    <div class="spacer"></div>
+    <span id="save-state" class="save-state"></span>
+    <button class="tbtn" id="ed-undo" title="復原（Ctrl+Z）">↶</button>
+    <button class="tbtn" id="ed-redo" title="重做（Ctrl+Y）">↷</button>
+    <button class="tbtn rec" id="ed-rec" title="接著錄（新的錄影會接在最後面）">● 續錄</button>
+    <button class="tbtn primary" id="ed-export" title="匯出 MP4、網頁、SCORM、MP3">⬆ 匯出</button>
+    <button class="tbtn" id="ed-guide" title="語音動態教學">🔊 教學</button>
+    <button class="tbtn" id="ed-user">👤 <span class="uname"></span> ▾</button>
+  </header>
+  <main class="ed-wrap">
+    <aside class="ed-index" id="ed-index">
+      <div class="pane-head"><b>索引（段落）</b><div class="spacer"></div>
+        <button class="mini" id="ix-add" title="在目前時間加一個段落（F9）">＋</button>
+        <button class="mini" id="ix-up" title="上移">↑</button><button class="mini" id="ix-down" title="下移">↓</button>
+        <button class="mini" id="ix-out" title="向左縮排">⇤</button><button class="mini" id="ix-in" title="向右縮排">⇥</button>
+        <button class="mini" id="ix-del" title="刪除這個索引（不刪影片）">🗑</button></div>
+      <div class="ix-list" id="ix-list"></div>
+    </aside>
+    <section class="ed-center">
+      <div class="ed-stage" id="ed-stage">
+        <canvas id="ed-canvas"></canvas>
+        <canvas id="ed-subs" class="subs-canvas"></canvas>
+        <div class="ed-handles" id="ed-handles"></div>
+        <div class="ed-empty" id="ed-empty">這份教材還沒有錄影：按上方「● 續錄」開始錄，或從「檔案 → 匯入影片」加入</div>
+      </div>
+      <div class="transport">
+        <button class="tp" id="tp-play" title="播放／暫停（空白鍵）">▶</button>
+        <button class="tp" id="tp-prevseg" title="上一段">⏮</button>
+        <button class="tp" id="tp-nextseg" title="下一段">⏭</button>
+        <span class="tp-time" id="tp-time">00:00.0 / 00:00.0</span>
+        <select id="tp-rate" title="播放速度"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+        <label class="inline" title="音量">🔊<input type="range" id="tp-vol" min="0" max="1" step="0.05" value="1" style="width:70px"></label>
+        <div class="spacer"></div>
+        <button class="tp" id="tp-split" title="在目前時間切開（S）">✂ 切開</button>
+        <button class="tp" id="tp-markin" title="設定刪除起點（[）">⟦</button>
+        <button class="tp" id="tp-markout" title="設定刪除終點（]）">⟧</button>
+        <button class="tp" id="tp-cut" title="刪除選取區間（Delete）">🗑 刪除區間</button>
+        <button class="tp" id="tp-fs" title="全螢幕預覽">⛶</button>
+      </div>
+      <div class="timeline" id="timeline">
+        <canvas id="tl-canvas"></canvas>
+      </div>
+    </section>
+    <aside class="ed-side" id="ed-side">
+      <div class="side-tabs" id="side-tabs">
+        <button data-tab="insert" class="on">➕ 插入</button>
+        <button data-tab="subs">💬 字幕</button>
+        <button data-tab="look">🎥 講師與游標</button>
+        <button data-tab="props">⚙ 屬性</button>
+      </div>
+      <div class="side-body">
+        <div class="side-pane on" id="pane-insert"></div>
+        <div class="side-pane" id="pane-subs"></div>
+        <div class="side-pane" id="pane-look"></div>
+        <div class="side-pane" id="pane-props"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<input type="file" id="file-input" hidden>
+
+<script src="lib/jassub/jassub.umd.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ass.js"></script>
+<script src="js/kara.js"></script>
+<script src="js/templater.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/app.js"></script>
+<script src="js/recorder.js"></script>
+<script src="js/present.js"></script>
+<script src="js/notes.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/subs.js"></script>
+<script src="js/exporter.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/mcp.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/tutorial.js"></script>
+<script>SC.boot();</script>
+</body>
+</html>

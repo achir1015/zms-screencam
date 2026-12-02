@@ -1,0 +1,37 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+build/
+dist/
+dist-installer/
+*.log
+packaging/mariadb/
+packaging/ffmpeg/
+packaging/mariadb-mac/
+packaging/ffmpeg-mac/
+build-mac/
+dist-mac/
+dist-android/
+dist-ios/
+android/build/
+android/*.jks
+android/local.properties
+ios/web/
+ios/build/
+ios/*.xcodeproj/
+run-*.sh
+web/assets/voice/manifest.json
+site/*
+!site/ios/
+
+# 圖庫挑選用的暫存（tools/fetch_gallery.py 會重新產生）
+tools/gallery-sheet-*.jpg
+tools/gallery-candidates.json
+
+# 本專案
+.claude/
+docs/reverse/raw/
+voice.log
+install-laptop.log
+install-setup.log

@@ -1,0 +1,15 @@
+{
+  "name": "資料助秘簡報與螢幕錄影",
+  "short_name": "簡報與螢幕錄影",
+  "description": "簡報錄影、螢幕錄影、剪接、索引、註解、字幕動畫，匯出 MP4／網頁／SCORM",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#141a24",
+  "theme_color": "#12355e",
+  "icons": [
+    { "src": "assets/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/icon-256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

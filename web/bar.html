@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>錄影中</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #1b2230; color: #e8eef5; font: 14px "Microsoft JhengHei", sans-serif; overflow: hidden; user-select: none; }
+  .bar { display: flex; align-items: center; gap: 4px; height: 100%; padding: 0 6px; border: 2px solid #e5534b; border-radius: 10px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #ff3b30; animation: blink 1s infinite; flex: none; }
+  .paused .dot { animation: none; background: #f0a531; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .t { font: 600 18px Consolas, monospace; min-width: 62px; }
+  button { background: #2c3746; color: #fff; border: 1px solid #3a4757; border-radius: 7px; height: 42px; min-width: 40px; padding: 0 6px; cursor: pointer; font-size: 15px; white-space: nowrap; }
+  button:hover { border-color: #19a7c9; }
+  button.stop { background: #b33a33; border-color: #d44; font-weight: 700; }
+  .k { font-size: 10px; color: #9fb0c4; display: block; line-height: 1; }
+  .grip { cursor: move; color: #6f7f94; padding: 0 2px; }
+  .mb { color: #9fb0c4; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="bar pywebview-drag-region" id="bar">
+  <span class="grip pywebview-drag-region" title="拖曳移動">⋮⋮</span>
+  <div class="dot"></div>
+  <span class="t" id="t">00:00</span>
+  <button id="seg" title="分段（F9）">✂<span class="k">F9</span></button>
+  <button id="pen" title="畫筆（F10）">✏<span class="k">F10</span></button>
+  <button id="board" title="白板（F11）">⬜<span class="k">F11</span></button>
+  <button id="pause" title="暫停／繼續（Ctrl＋F12）">⏸<span class="k">^F12</span></button>
+  <button id="stop" class="stop" title="結束錄影（F12）">■ 結束<span class="k">F12</span></button>
+</div>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const K = q.get('k'), SID = q.get('s');
+  const api = (name, body) => fetch('/api/' + name + '?k=' + encodeURIComponent(K), { method: 'POST', headers: { 'X-Session': SID, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  const send = (k) => api('native_event', { type: 'bar', data: k });
+  for (const id of ['seg', 'pen', 'board', 'pause', 'stop']) document.getElementById(id).addEventListener('click', () => send(id === 'seg' ? 'segment' : id));
+  const fmt = (t) => { t = Math.max(0, t || 0); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = Math.floor(t % 60); return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); };
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/rec_state?k=' + encodeURIComponent(K), { headers: { 'X-Session': SID } }).then((x) => x.json());
+      const st = (r.data || {}).status || {};
+      document.getElementById('t').textContent = fmt(st.t);
+      document.getElementById('bar').classList.toggle('paused', !!st.paused);
+      document.getElementById('pause').firstChild.textContent = st.paused ? '▶' : '⏸';
+      document.getElementById('mb').textContent = st.mb ? st.mb + ' MB' : '';
+    } catch (e) { /* */ }
+  }, 500);
+})();
+</script>
+</body>
+</html>
