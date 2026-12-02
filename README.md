@@ -1,4 +1,12 @@
-# 資料助秘簡報與螢幕錄影
+# 資料助秘簡報與螢幕錄影 https://achir1015.github.io/zms-screencam/
+
+<img width="800" height="491" alt="image" src="https://github.com/user-attachments/assets/78fc14d7-8211-4d00-b3a3-22867ecb2ac1" />
+<img width="1919" height="1079" alt="image" src="https://github.com/user-attachments/assets/76eac518-8d45-4b26-b681-eaac78ef01bc" />
+
+說明
+
+https://github.com/user-attachments/assets/c1961618-6564-4bb7-9b72-e8fe81aa6b51
+
 
 簡報錄影、螢幕錄影、剪接、索引、註解、測驗、字幕動態特效，一次做好數位教材；匯出 MP4、網頁播放器、SCORM 1.2、MP3。
 功能參考台灣數位學習科技的 EverCam（PowerCam）教材錄影軟體重新設計（功能盤點見 [docs/reverse/EverCam內定功能清單.md](docs/reverse/EverCam內定功能清單.md)），程式全部自行撰寫。
