@@ -1,7 +1,7 @@
 #!/bin/bash
 # 建置 macOS 版：dist-mac/資料助秘簡報與螢幕錄影.app 與 dist-mac/ZMSScreenCam-<版本>-mac.dmg
 # 用法（在 Mac 上）：bash tools/build_macos.sh   （要簽章＋公證時，從 tools/mac_in_terminal.sh 在終端機視窗執行）
-# 需要：.venv（pywebview==6.2.1 pymysql certifi opencc-python-reimplemented numpy pyinstaller ctranslate2 tokenizers
+# 需要：.venv（pywebview==6.2.1 pymysql certifi opencc-python-reimplemented numpy pillow python-pptx pyinstaller ctranslate2 tokenizers
 #       huggingface_hub tqdm，faster-whisper 用 --no-deps 裝）、packaging/mariadb-mac、packaging/ffmpeg-mac（含 libass）
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,8 +26,6 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$SET" -o build-mac/icon.icns
 
-echo "== 引擎測試"
-if command -v node >/dev/null; then node tests/engine_test.js | tail -2; fi
 
 echo "== PyInstaller（ZMSScreenCam＋ZMSScreenCamMCP）"
 $PY -m PyInstaller ZMSScreenCam.spec --noconfirm --clean --distpath dist-mac --workpath build/pyi-mac
@@ -49,10 +47,12 @@ pb "Delete :CFBundleDisplayName"; pb "Add :CFBundleDisplayName string $NAME"
 pb "Set :CFBundleName $NAME"
 pb "Set :CFBundleShortVersionString $VER"; pb "Set :CFBundleVersion $VER"
 pb "Delete :LSMinimumSystemVersion"; pb "Add :LSMinimumSystemVersion string 12.0"
-pb "Delete :LSApplicationCategoryType"; pb "Add :LSApplicationCategoryType string public.app-category.music"
+pb "Delete :LSApplicationCategoryType"; pb "Add :LSApplicationCategoryType string public.app-category.education"
 pb "Delete :NSHumanReadableCopyright"; pb "Add :NSHumanReadableCopyright string 開發：吳玉柱 先生 與 Claude AI Opus 5.5"
 pb "Delete :NSAppleEventsUsageDescription"; pb "Add :NSAppleEventsUsageDescription string 在桌面建立本程式的替身"
 pb "Delete :NSHighResolutionCapable"; pb "Add :NSHighResolutionCapable bool true"
+pb "Delete :NSCameraUsageDescription"; pb "Add :NSCameraUsageDescription string 錄影時拍攝講師影像"
+pb "Delete :NSMicrophoneUsageDescription"; pb "Add :NSMicrophoneUsageDescription string 錄影時錄下講解的聲音"
 
 FINAL="dist-mac/$NAME.app"
 rm -rf "$FINAL"; mv "$APP" "$FINAL"

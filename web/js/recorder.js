@@ -63,6 +63,38 @@
   SC.recChunk = SC.recChunk || ((sid, track, blob) => SC.raw('rec_chunk', blob, { sid, track }));
   SC.recEnd = SC.recEnd || ((sid, cursor, marks, dur) => SC.api('rec_end', { sid, cursor, marks, dur }));
 
+  // ================================================================ macOS 電腦版：FFmpeg（AVFoundation）錄影
+  R.nativeDevices = null;
+  R.isNative = async function () {
+    await SC.nativeReady;
+    if (SC.nativeRecorder === undefined) {
+      try { SC.nativeRecorder = !!(SC.native && !SC.LOCAL && SC.native.native_recorder && await SC.native.native_recorder()); } catch (e) { SC.nativeRecorder = false; }
+    }
+    if (SC.nativeRecorder && !R.nativeDevices) { try { R.nativeDevices = await SC.native.nrec_devices(); } catch (e) { R.nativeDevices = []; } }
+    return SC.nativeRecorder;
+  };
+  // 和 R.Engine 一樣的介面，但錄影由電腦端的 FFmpeg 做
+  R.NativeEngine = function (opt) {
+    const self = { sid: '', marks: [], paused: false, t0: 0, pausedMs: 0, pausedAt: 0, bytes: 0, native: true };
+    self.elapsed = () => ((self.paused ? self.pausedAt : performance.now()) - self.t0 - self.pausedMs) / 1000;
+    self.start = async function (sid) {
+      self.sid = sid || await SC.recBegin();
+      const r = await SC.native.nrec_start(self.sid, opt);
+      if (r && r.failed && r.failed.length) SC.toast('有些裝置沒有錄到：' + r.failed.join('、') + '（請在系統設定允許權限）', 'err');
+      self.t0 = performance.now();
+    };
+    self.pause = function (on) {
+      if (on === self.paused) return;
+      self.paused = on;
+      if (on) self.pausedAt = performance.now(); else self.pausedMs += performance.now() - self.pausedAt;
+      SC.native.nrec_pause(on);
+    };
+    self.mark = function (title) { const t = self.elapsed(); if (self.marks.length && t - self.marks[self.marks.length - 1].t < 0.8) return null; const m = { t, title: title || '' }; self.marks.push(m); return m; };
+    self.stop = async function () { await SC.native.nrec_stop(); return self; };
+    self.abort = async function () { await self.stop(); if (self.sid) await SC.api('rec_abort', { sid: self.sid }).catch(() => 0); };
+    return self;
+  };
+
   // ================================================================ 錄影設定畫面
   R.active = () => !!eng;
   R.setup = async function (o) {
@@ -80,9 +112,35 @@
     $('#rs-cam-circle').checked = p.camShape === 'circle';
     $('#rs-cam-pos').value = p.camPos || 'br';
     crop = null; $('#rs-crop').classList.add('hidden');
+    if (await R.isNative()) return setupNative(p);
     await listDevices(p);
     updatePreview();
   };
+  function setupNative(p) {
+    const devs = R.nativeDevices || [];
+    const scr = devs.filter((d) => d.type === 'video' && d.screen), cams = devs.filter((d) => d.type === 'video' && !d.screen), mics = devs.filter((d) => d.type === 'audio');
+    let ss = $('#rs-screen');
+    if (!ss) { ss = h('select', { class: 'inp', id: 'rs-screen' }); $('#rs-pick').after(h('label', { class: 'fld' }, '螢幕', ss)); }
+    ss.innerHTML = '';
+    scr.forEach((d, i) => ss.append(h('option', { value: d.index }, '螢幕 ' + (i + 1) + '（' + d.name + '）')));
+    $('#rs-pick').style.display = 'none'; $('#rs-mode').style.display = 'none';
+    const camSel = $('#rs-cam'), micSel = $('#rs-mic');
+    camSel.innerHTML = ''; micSel.innerHTML = '';
+    camSel.append(h('option', { value: '' }, '（不錄講師影像）'));
+    micSel.append(h('option', { value: '' }, '（不錄麥克風）'));
+    cams.forEach((d) => camSel.append(h('option', { value: d.index }, d.name)));
+    mics.forEach((d) => micSel.append(h('option', { value: d.index }, d.name)));
+    const has = (sel, v) => [...sel.options].some((x) => x.value === String(v));
+    camSel.value = p.ncam !== undefined && has(camSel, p.ncam) ? String(p.ncam) : (camSel.options[1] ? camSel.options[1].value : '');
+    micSel.value = p.nmic !== undefined && has(micSel, p.nmic) ? String(p.nmic) : (micSel.options[1] ? micSel.options[1].value : '');
+    $('#rs-sys').closest('label').style.display = 'none';
+    $('#rs-cur-track').closest('.row').style.display = 'none';
+    $('#rs-keys').textContent = '錄影時程式會縮小，上方的小工具列可以分段、暫停、結束。第一次錄影時 macOS 會詢問螢幕錄影、相機、麥克風權限。';
+    $('#rs-keys').style.display = '';
+    $('#rs-empty').style.display = '';
+    $('#rs-empty').textContent = cfg.mode === 'camera' ? 'Mac 版直接用攝影機錄影：選好攝影機與麥克風後按「開始錄影」' : 'Mac 版直接錄整個螢幕：選好螢幕、攝影機、麥克風後按「開始錄影」';
+    $('#rs-vu').style.width = '0'; $('#rs-vu-txt').textContent = '';
+  }
   async function listDevices(p) {
     let devs = [];
     try {
@@ -232,6 +290,7 @@
   let ctl = null;
   $('#rs-start').addEventListener('click', () => R.start().catch(SC.err));
   R.start = async function () {
+    if (SC.nativeRecorder) return startNative();
     const camMode = cfg.mode === 'camera';
     if (!camMode && !display && !(await pickDisplay())) return;
     if (camMode && !cam) return SC.toast('請先選擇攝影機', 'err');
@@ -255,6 +314,22 @@
     $('#rc-msg').textContent = camMode ? '講師錄影中…' : '錄影中…切換到要示範的畫面；錄好再按結束（F12）。';
     tick();
   };
+  async function startNative() {
+    const camMode = cfg.mode === 'camera';
+    const v = (id) => ($(id).value === '' ? null : +$(id).value);
+    const o = { mode: camMode ? 'camera' : 'screen', screen: camMode ? null : v('#rs-screen'), cam: v('#rs-cam'), mic: v('#rs-mic'), fps: +$('#rs-fps').value };
+    if (camMode && o.cam === null) return SC.toast('請先選擇攝影機', 'err');
+    if (!camMode && o.screen === null) return SC.toast('找不到可以錄的螢幕', 'err');
+    SC.savePref({ rec: Object.assign({}, S.pref.rec || {}, { fps: o.fps, q: $('#rs-q').value, ncam: o.cam, nmic: o.mic, camShape: $('#rs-cam-circle').checked ? 'circle' : 'rect', camPos: $('#rs-cam-pos').value }) });
+    ctl = { camMode, track: camMode ? 'cam' : 'screen', srcW: 0, srcH: 0, surface: 'monitor', crop: null, hasAudio: o.mic !== null, camShape: $('#rs-cam-circle').checked ? 'circle' : 'rect', camPos: $('#rs-cam-pos').value };
+    if ($('#rs-countdown').checked) await R.countdown(3);
+    eng = R.NativeEngine(o);
+    try { await eng.start(); } catch (e) { eng = null; return SC.err(e); }
+    if (!camMode) { SC.native.bar_open(SC.sid); SC.native.minimize(); }
+    SC.screen('recording');
+    $('#rc-msg').textContent = camMode ? '講師錄影中…' : '錄影中…切換到要示範的畫面；錄好再按結束。';
+    tick();
+  }
   let tickT = null;
   function tick() {
     clearInterval(tickT);
@@ -266,7 +341,7 @@
       SC.api('rec_state', { t: eng.elapsed(), paused: eng.paused, marks: eng.marks.length, mb: Math.round(eng.bytes / 1e6) }).catch(() => 0);
     }, 500);
   }
-  R.pause = (on) => { if (!eng) return; eng.pause(on === undefined ? !eng.paused : on); if (SC.native) SC.native.cursor_pause?.(eng.paused); SC.toast(eng.paused ? '已暫停錄影' : '繼續錄影', 'ok'); };
+  R.pause = (on) => { if (!eng) return; eng.pause(on === undefined ? !eng.paused : on); if (SC.native && !eng.native) SC.native.cursor_pause?.(eng.paused); SC.toast(eng.paused ? '已暫停錄影' : '繼續錄影', 'ok'); };
   R.segment = () => { if (!eng) return; const m = eng.mark(); if (m) SC.toast('已分段（第 ' + (eng.marks.length + 1) + ' 段）', 'ok'); };
   $('#rc-seg').addEventListener('click', R.segment);
   $('#rc-pause').addEventListener('click', () => R.pause());
@@ -280,8 +355,7 @@
       let cursor = null;
       if (SC.native && !SC.LOCAL) {
         SC.native.hotkeys_stop(); SC.native.bar_close(); SC.native.overlay_close();
-        const cr = await SC.native.cursor_stop();
-        cursor = mapCursor(cr);
+        if (!eng.native) { const cr = await SC.native.cursor_stop(); cursor = mapCursor(cr); }
         SC.native.restore();
       }
       const dur = eng.elapsed();

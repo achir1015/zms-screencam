@@ -81,6 +81,14 @@ def remux(src, dst_base):
     return dst
 
 
+def mux_audio(video, audio, dst):
+    """畫面檔＋另外錄的聲音 → 一個檔（畫面不重新壓縮）。"""
+    r = _run([ffmpeg_exe(), "-y", "-hide_banner", "-i", video, "-i", audio, "-map", "0:v:0", "-map", "1:a:0",
+              "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", dst])
+    if r.returncode or not os.path.isfile(dst):
+        raise RuntimeError("合併聲音失敗：" + r.stderr.decode("utf-8", "replace")[-300:])
+
+
 def decode_pcm(src, rate=16000):
     """解成單聲道 float32（語音辨識用）。回傳 numpy 陣列。"""
     import numpy as np

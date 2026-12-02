@@ -245,9 +245,24 @@ class Library(Base):
         """結束錄影：每一軌重新封裝（補上長度與跳轉索引）→ 放進素材庫。游標軌跡另存成 JSON 素材。"""
         d = self._rec_owned(sid)
         out = {"tracks": {}, "cursor": None, "marks": marks or []}
+        # macOS 電腦版：麥克風另外錄成 audio.m4a（畫面由網頁畫布錄）→ 合併進主畫面
+        aud = os.path.join(d, "audio.m4a")
+        main_src = next((os.path.join(d, t + e) for t in ("canvas", "screen") for e in (".webm", ".mkv", ".mp4")
+                         if os.path.isfile(os.path.join(d, t + e))), None)
+        if os.path.isfile(aud) and os.path.getsize(aud) > 1024 and main_src:
+            merged = os.path.join(d, "merged.mkv")
+            try:
+                media.mux_audio(main_src, aud, merged)
+                os.replace(merged, os.path.splitext(main_src)[0] + ".mkv")
+                if not main_src.endswith(".mkv"):
+                    os.remove(main_src)
+                os.remove(aud)
+            except (RuntimeError, OSError):
+                pass
         for track in TRACKS:
-            src = os.path.join(d, track + ".webm")
-            if not os.path.isfile(src) or os.path.getsize(src) < 1024:
+            src = next((os.path.join(d, track + e) for e in (".webm", ".mkv", ".mp4", ".m4a")
+                        if os.path.isfile(os.path.join(d, track + e))), "")
+            if not src or os.path.getsize(src) < 1024:
                 continue
             try:
                 fixed = media.remux(src, os.path.join(d, track + "-fixed"))

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">資料助秘簡報與螢幕錄影</string>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#1B222C</item>
+        <item name="android:colorPrimaryDark">#1B222C</item>
+        <item name="android:colorAccent">#FF4F9A</item>
+        <item name="android:statusBarColor">#1B222C</item>
+        <item name="android:navigationBarColor">#111111</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

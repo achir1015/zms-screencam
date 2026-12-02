@@ -1,0 +1,60 @@
+name: ZMSScreenCam
+options:
+  bundleIdPrefix: com.achir
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "10000"
+targets:
+  ZMSScreenCam:
+    type: application
+    platform: iOS
+    sources:
+      - path: ZMSScreenCam
+      - path: web            # 和線上版同一份網頁（sync.sh 從 ../site 複製進來），整個資料夾放進 App → 離線也能用
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.achir.zmsscreencam
+        TARGETED_DEVICE_FAMILY: "1,2"     # iPhone 與 iPad
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 7BN6XJ59KP      # Apple Developer Program；換帳號就改這裡
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: ZMSScreenCam/Info.plist
+      properties:
+        CFBundleDisplayName: 簡報與螢幕錄影
+        CFBundleDevelopmentRegion: zh_TW
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIUserInterfaceStyle: Dark
+        NSPhotoLibraryUsageDescription: 選取要放進教材的影片或圖片
+        NSCameraUsageDescription: 講師錄影與簡報錄影時拍攝講師影像
+        NSMicrophoneUsageDescription: 錄影時錄下講解的聲音
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+schemes:
+  ZMSScreenCam:
+    build:
+      targets:
+        ZMSScreenCam: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -129,6 +129,30 @@ class NativeApi:
         self._cursor = None
         return r
 
+    # ------------------------------------------------------------ macOS：用 FFmpeg（AVFoundation）錄影
+    def native_recorder(self):
+        return sys.platform == "darwin"
+
+    def nrec_devices(self):
+        from sc import native_rec
+        return native_rec.devices()
+
+    def nrec_start(self, sid, opt):
+        from sc import native_rec
+        from sc.library import Library
+        o = opt or {}
+        return native_rec.start(Library.rec_dir(sid), mode=o.get("mode") or "screen", screen=o.get("screen"),
+                                cam=o.get("cam"), mic=o.get("mic"), fps=int(o.get("fps") or 15))
+
+    def nrec_pause(self, on=True):
+        from sc import native_rec
+        native_rec.pause(bool(on))
+        return True
+
+    def nrec_stop(self):
+        from sc import native_rec
+        return native_rec.stop_all()
+
     # ------------------------------------------------------------ 熱鍵 F9～F12
     def hotkeys_start(self):
         from sc import native_win, server
@@ -205,6 +229,12 @@ class NativeApi:
             return 1.0
 
     def stop_all(self):
+        if sys.platform == "darwin":
+            try:
+                from sc import native_rec
+                native_rec.stop_all()
+            except Exception:
+                pass
         self.hotkeys_stop()
         if self._cursor:
             self._cursor.stop()

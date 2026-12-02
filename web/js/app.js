@@ -133,7 +133,7 @@
     const canRec = SC.can('REC', 2);
     ['#q-screen', '#q-slides', '#q-camera', '#q-import'].forEach((s) => ($(s).disabled = !canRec));
     // 手機、平板的瀏覽器不能錄整個螢幕（只有電腦可以）
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !SC.nativeRecorder) {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !(await SC.Rec.isNative())) {
       $('#q-screen').disabled = true;
       $('#q-screen small').textContent = '這台裝置不支援錄螢幕（請用電腦版）；可以用簡報錄影或講師錄影';
     }

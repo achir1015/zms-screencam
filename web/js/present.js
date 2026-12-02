@@ -67,7 +67,9 @@
     pid = forPid || null;
     const p = S.pref.rec || {};
     let devs = [];
-    try { const t = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null)); if (t) t.getTracks().forEach((x) => x.stop()); devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) { /* */ }
+    const nat = SC.Rec.isNative ? await SC.Rec.isNative() : false;
+    if (nat) devs = (SC.Rec.nativeDevices || []).filter((d) => !d.screen).map((d) => ({ kind: d.type === 'video' ? 'videoinput' : 'audioinput', deviceId: String(d.index), label: d.name }));
+    else try { const t = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null)); if (t) t.getTracks().forEach((x) => x.stop()); devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) { /* */ }
     const camSel = h('select', { class: 'inp' }, h('option', { value: '' }, '（不錄講師影像）'), devs.filter((d) => d.kind === 'videoinput').map((d, i) => h('option', { value: d.deviceId }, d.label || '攝影機 ' + (i + 1))));
     const micSel = h('select', { class: 'inp' }, h('option', { value: '' }, '（不錄聲音）'), devs.filter((d) => d.kind === 'audioinput').map((d, i) => h('option', { value: d.deviceId }, d.label || '麥克風 ' + (i + 1))));
     const pick = (sel, v) => { sel.value = [...sel.options].some((o) => o.value === v) ? v : (sel.options[1] ? sel.options[1].value : ''); };
@@ -98,8 +100,8 @@
       const W = 1920, H = first ? Math.round(1920 * first.naturalHeight / first.naturalWidth / 2) * 2 : 1080;
       cv.width = W; cv.height = H;
       ink = {}; boardInk = []; board = false;
-      if (camId) cam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: camId }, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
-      if (micId) mic = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: micId }, noiseSuppression: true, echoCancellation: true, autoGainControl: true } }).catch(() => null);
+      if (camId && !SC.nativeRecorder) cam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: camId }, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
+      if (micId && !SC.nativeRecorder) mic = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: micId }, noiseSuppression: true, echoCancellation: true, autoGainControl: true } }).catch(() => null);
       b.close();
     } catch (e) { b.close(); throw e; }
     SC.screen('present');
@@ -111,8 +113,13 @@
     const stream = cv.captureStream(30);
     const main = new MediaStream([...stream.getVideoTracks(), ...SC.Rec.mixAudio([mic])]);
     eng = SC.Rec.Engine({ main, cam: cam ? new MediaStream(cam.getVideoTracks()) : null, mainTrack: 'canvas', quality: (S.pref.rec || {}).q || 'mid' });
-    info = { srcW: cv.width, srcH: cv.height, hasAudio: !!mic, firstTitle: title(idx), firstSlide: idx };
+    info = { srcW: cv.width, srcH: cv.height, hasAudio: !!mic || (SC.nativeRecorder && !!micId), firstTitle: title(idx), firstSlide: idx };
     await eng.start();
+    if (SC.nativeRecorder && (camId || micId)) {          // Mac：攝影機與麥克風由電腦端錄，結束時合併
+      try { await SC.native.nrec_start(eng.sid, { mode: 'slides', cam: camId === '' ? null : +camId, mic: micId === '' ? null : +micId }); } catch (e) { SC.err(e); }
+      const p0 = eng.pause.bind(eng);
+      eng.pause = (on) => { p0(on); SC.native.nrec_pause(on); };
+    }
     if (SC.native && !SC.LOCAL) SC.native.hotkeys_start();
     clearInterval(drawT);
     drawT = setInterval(() => { draw(); $('#pr-rec').textContent = (eng.paused ? '⏸ ' : '● ') + SC.fmtTime(eng.elapsed()); }, 1000 / 15);
@@ -262,6 +269,7 @@
       if (document.fullscreenElement) document.exitFullscreen().catch(() => 0);
       const dur = eng.elapsed();
       await eng.stop();
+      if (SC.nativeRecorder) await SC.native.nrec_stop();
       const res = await SC.recEnd(eng.sid, null, eng.marks, dur);
       const marks = eng.marks;
       eng = null;
