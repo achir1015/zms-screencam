@@ -106,6 +106,23 @@ class NativeApi:
             pass
         return True
 
+    def focus(self):
+        """把主視窗叫到最前面（例如「文件office彙整」送簡報過來時）。Windows 不允許背景程式直接搶前景 → 先設成最上層再取消。"""
+        self.restore()
+        if os.name == "nt":
+            try:
+                from System import Action
+                form = self._window.native
+
+                def bring():
+                    form.TopMost = True
+                    form.Activate()
+                    form.TopMost = False
+                form.Invoke(Action(bring))
+            except Exception as e:
+                print("focus:", e)
+        return True
+
     def monitors(self):
         from sc import native_win
         return native_win.monitors()

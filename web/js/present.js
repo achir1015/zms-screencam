@@ -31,7 +31,10 @@
       b.close();
       deck = { name: title || r.name, slides: r.slides };
       return P.setup(forPid);
-    } catch (e) { b.close(); SC.err(e); }
+    } catch (e) {
+      b.close(); console.error(e);
+      await SC.dialog({ title: '簡報轉換失敗', body: h('p', {}, e.message || String(e)), buttons: [{ label: '確定', primary: true, value: true }] });
+    }
   };
   SC.slidesUpload = SC.slidesUpload || (async (file) => SC.raw('slides_upload', file, { name: file.name }));
   async function pdfToSlides(pdfAsset, texts, onp) {

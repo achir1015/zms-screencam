@@ -353,16 +353,20 @@
     if (!S.user || inboxBusy || SC.Rec.active() || SC.curScreen() === 'present') return;
     let rows = [];
     try { rows = await SC.get('inbox'); } catch (e) { return; }
-    const it = rows.find((r) => !inboxAsked.has(r.name));
+    // 同一個檔名可能再送一次（例如又按了一次錄製簡報）→ 用檔名＋時間＋大小分辨
+    const keyOf = (r) => r.name + '|' + (r.mtime || '') + '|' + (r.size || '');
+    const it = rows.find((r) => !inboxAsked.has(keyOf(r)));
     if (!it) return;
-    inboxBusy = true; inboxAsked.add(it.name);
+    const key = keyOf(it);
+    inboxBusy = true; inboxAsked.add(key);
     try {
-      await SC.native?.restore?.();
+      try { await (SC.native && SC.native.focus ? SC.native.focus() : SC.native?.restore?.()); } catch (e) { /* */ }
       const v = await SC.dialog({ title: '收到簡報', body: h('div', {}, h('p', {}, '「' + it.title + '」' + (it.source ? '（來自 ' + it.source + '）' : '') + '要做成教材嗎？'),
         h('p', { class: 'hint' }, '按「開始簡報錄影」會把每張投影片轉成圖片，放映時邊講邊錄，每張投影片自動建立索引。')),
         buttons: [{ label: '不要', value: 'no' }, { label: '稍後', value: 'later' }, { label: '📊 開始簡報錄影', primary: true, value: 'rec' }] });
-      if (v === 'later' || v === null) { setTimeout(() => inboxAsked.delete(it.name), 60000); return; }
+      if (v === 'later' || v === null) { setTimeout(() => inboxAsked.delete(key), 60000); return; }
       const dn = await SC.api('inbox_done', { name: it.name });
+      inboxAsked.delete(key);
       if (v === 'rec') await SC.Present.fromPath(dn.path || it.path, it.title);
     } catch (e) { SC.err(e); } finally { inboxBusy = false; }
   }

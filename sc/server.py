@@ -396,7 +396,8 @@ def api_inbox(h, q, body):
                 meta = json.load(f)
         except (OSError, ValueError):
             pass
-        out.append(dict(name=n, path=fp, title=meta.get("title") or os.path.splitext(n)[0], source=meta.get("from") or "",
+        out.append(dict(name=n, path=fp, mtime=int(os.path.getmtime(fp)), size=os.path.getsize(fp),
+                        title=meta.get("title") or os.path.splitext(n)[0], source=meta.get("from") or "",
                         record=bool(meta.get("record", True))))
     return out
 
