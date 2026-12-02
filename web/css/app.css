@@ -192,3 +192,19 @@ video.pool { position: fixed; left: -10px; top: -10px; width: 2px; height: 2px; 
 .narrow .tp-time { min-width: 0; }
 .narrow .pr-notes { display: none; }
 .narrow .home-body { padding: 12px; }
+.narrow .ed-center { width: 100%; min-width: 0; flex: none; }
+.narrow .ed-stage { width: 100%; }
+.narrow .transport { flex-wrap: wrap; gap: 4px; }
+.narrow .transport .spacer { display: none; }
+.narrow .transport .tp { padding: 3px 7px; }
+.narrow .tp-time { white-space: nowrap; font-size: 12px; }
+.narrow #tp-vol { width: 50px !important; }
+.narrow #editor .topbar { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.narrow #editor .topbar::-webkit-scrollbar { display: none; }
+.narrow #editor .topbar > * { flex: none; }
+.narrow .timeline { height: 150px; }
+.narrow .rs-right { width: 100%; }
+.narrow .tool-grid { grid-template-columns: repeat(4, 1fr); }
+.narrow .pr-bar { flex-wrap: wrap; }
+.narrow .qcard .qi { font-size: 26px; }
+.narrow .qcard b { font-size: 16px; }

@@ -32,6 +32,13 @@
     document.body.append(v);
     return (vids[id] = v);
   }
+  // 線上版匯出要接聲音：時間軸用到的所有影音元素（主畫面、講師、背景音樂）
+  E.mediaElements = function () {
+    const out = [];
+    for (const c of E.clips()) { const m = vid(mainOf(c)); if (m && !out.includes(m)) out.push(m); }
+    if (bgmA) out.push(bgmA);
+    return out;
+  };
   function clearPool() { for (const v of Object.values(vids)) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } vids = {}; active = null; camV = null; }
 
   // ================================================================ 開啟／關閉
@@ -142,14 +149,14 @@
     if (E.playing && active) {
       const v = active.v, c = active.c;
       let T = active.start + (v.currentTime - c.in);
-      if (v.currentTime >= c.out - 0.02 || v.ended) {
+      if (v.currentTime >= c.out - 0.02 || (v.ended && !v.seeking && v.currentTime >= c.out - 0.5)) {
         const next = E.clips()[active.k + 1];
         if (next) { T = active.start + (c.out - c.in); E.T = T + 0.001; activate(E.T, true); }
         else { E.T = E.total(); E.pause(); }
       } else E.T = Math.max(0, T);
       if (camV && Math.abs(camV.currentTime - (v.currentTime + (c.camOffset || 0))) > 0.25) camV.currentTime = v.currentTime + (c.camOffset || 0);
       // 測驗：播放到題目的時間就暫停
-      const qz = (S.data.quizzes || []).find((q) => q.t <= E.T && q.t > E.T - 0.3 && q.id !== lastQuiz);
+      const qz = E.exporting ? null : (S.data.quizzes || []).find((q) => q.t <= E.T && q.t > E.T - 0.3 && q.id !== lastQuiz);
       if (qz) { lastQuiz = qz.id; E.pause(); SC.Props.showQuiz(qz); }
       dirty = true;
       SC.emit('time', E.T);

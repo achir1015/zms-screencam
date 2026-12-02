@@ -267,7 +267,7 @@ def api_rec_chunk(h, q, body_bytes):
 def api_rec_end(h, q, body):
     a = _sess(h, q)
     REC["sid"] = ""
-    return a.rec_end(body.get("sid") or "", cursor=body.get("cursor"), marks=body.get("marks"))
+    return a.rec_end(body.get("sid") or "", cursor=body.get("cursor"), marks=body.get("marks"), dur=body.get("dur"))
 
 
 def api_rec_abort(h, q, body):

@@ -61,7 +61,7 @@
   // 網頁版（SC.LOCAL）覆寫這三個
   SC.recBegin = SC.recBegin || (async () => (await SC.api('rec_begin')).sid);
   SC.recChunk = SC.recChunk || ((sid, track, blob) => SC.raw('rec_chunk', blob, { sid, track }));
-  SC.recEnd = SC.recEnd || ((sid, cursor, marks) => SC.api('rec_end', { sid, cursor, marks }));
+  SC.recEnd = SC.recEnd || ((sid, cursor, marks, dur) => SC.api('rec_end', { sid, cursor, marks, dur }));
 
   // ================================================================ 錄影設定畫面
   R.active = () => !!eng;
@@ -284,9 +284,10 @@
         cursor = mapCursor(cr);
         SC.native.restore();
       }
+      const dur = eng.elapsed();
       await eng.stop();
       b.set('整理錄影檔…');
-      const res = await SC.recEnd(eng.sid, cursor, eng.marks);
+      const res = await SC.recEnd(eng.sid, cursor, eng.marks, dur);
       const e2 = eng; eng = null;
       cleanupSetup();
       await R.addToProject(res, e2.marks, Object.assign({}, ctl, { kind: ctl.camMode ? 'camera' : 'screen' }));

@@ -1,0 +1,31 @@
+# 線上版（GitHub Pages）：tools/make_pages.py 產生 site/ → 部署（site/ios 是 iPhone／iPad 線上安裝頁，放在 git 裡）
+name: pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["web/**", "sc/__init__.py", "tools/make_pages.py", "site/ios/**", ".github/workflows/pages.yml"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python tools/make_pages.py
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

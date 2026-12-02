@@ -260,8 +260,9 @@
     try {
       if (SC.native && !SC.LOCAL) SC.native.hotkeys_stop();
       if (document.fullscreenElement) document.exitFullscreen().catch(() => 0);
+      const dur = eng.elapsed();
       await eng.stop();
-      const res = await SC.recEnd(eng.sid, null, eng.marks);
+      const res = await SC.recEnd(eng.sid, null, eng.marks, dur);
       const marks = eng.marks;
       eng = null;
       for (const s of [cam, mic]) if (s) s.getTracks().forEach((t) => t.stop());

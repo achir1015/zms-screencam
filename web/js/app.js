@@ -132,6 +132,11 @@
     $$('.uname').forEach((e) => (e.textContent = S.user.name));
     const canRec = SC.can('REC', 2);
     ['#q-screen', '#q-slides', '#q-camera', '#q-import'].forEach((s) => ($(s).disabled = !canRec));
+    // 手機、平板的瀏覽器不能錄整個螢幕（只有電腦可以）
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !SC.nativeRecorder) {
+      $('#q-screen').disabled = true;
+      $('#q-screen small').textContent = '這台裝置不支援錄螢幕（請用電腦版）；可以用簡報錄影或講師錄影';
+    }
     $('#home-mcp').style.display = SC.LOCAL ? 'none' : '';
     await SC.refreshHome();
     if (!S.pref.guideSeen) setTimeout(() => SC.Guide.autoStart(), 600);
@@ -209,6 +214,7 @@
 
   // ================================================================ 示範教材（不用錄影就能試編輯：4 張投影片做成 20 秒影片）
   SC.makeSample = async function () {
+    if (SC.LOCAL && SC.LOCAL.makeSample) return SC.LOCAL.makeSample();
     const b = SC.busy('建立示範教材…');
     try {
       const slides = [

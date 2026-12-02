@@ -241,7 +241,7 @@ class Library(Base):
             f.write(data)
         return os.path.getsize(fp)
 
-    def rec_end(self, sid, cursor=None, marks=None):
+    def rec_end(self, sid, cursor=None, marks=None, dur=None):
         """結束錄影：每一軌重新封裝（補上長度與跳轉索引）→ 放進素材庫。游標軌跡另存成 JSON 素材。"""
         d = self._rec_owned(sid)
         out = {"tracks": {}, "cursor": None, "marks": marks or []}
@@ -255,6 +255,10 @@ class Library(Base):
                 fixed = src                             # 封裝失敗：照原檔放進去（仍可播放，只是不能精準跳轉）
             out["tracks"][track] = self.import_file(fixed, name="%s-%s%s" % (track, sid[:8], os.path.splitext(fixed)[1]),
                                                     kind="audio" if track == "audio" else "video")
+        for t in out["tracks"].values():               # 檔案讀不到長度：用錄影時量到的時間
+            if not t.get("dur") and dur:
+                t["dur"] = float(dur)
+                self.db.exec("UPDATE sc_asset SET duration=%s WHERE id=%s", (float(dur), t["id"]))
         if cursor and cursor.get("pts"):
             p = os.path.join(d, "cursor.json")
             with open(p, "w", encoding="utf-8") as f:
