@@ -20,6 +20,8 @@ with sync_playwright() as p:
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL)
+    pg.wait_for_timeout(4000)                     # 線上版第一次開會由 service worker 重新整理一次
+    pg.wait_for_load_state("load")
     pg.wait_for_function("window.SC && SC.curScreen && SC.curScreen()==='home'", timeout=30000)
     pg.evaluate("SC.savePref({guideSeen:true}); document.querySelectorAll('.dlg-wrap').forEach(d=>d.remove())")
     pg.evaluate("SC.makeSample()")
