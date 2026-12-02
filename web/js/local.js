@@ -115,6 +115,47 @@
     return ids;
   }
 
+  // ------------------------------------------------------------ Safari／iPhone 錄的 MP4（分段式）沒有寫長度 → 不能跳轉
+  // 補上 mvhd／tkhd／mdhd／mehd 裡的長度；只改既有欄位的數字，檔案結構與影音資料不動
+  async function fixMp4Duration(blob, dur) {
+    if (!dur || !/mp4/.test(blob.type || '')) return blob;
+    try {
+      const headLen = Math.min(blob.size, 4 << 20);
+      const u8 = new Uint8Array(await blob.slice(0, headLen).arrayBuffer());
+      const dv = new DataView(u8.buffer);
+      const type = (o) => String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]);
+      const kids = (start, end) => { const out = []; for (let o = start; o + 8 <= end;) { const sz = dv.getUint32(o); if (sz < 8 || o + sz > end) break; out.push({ o, sz, t: type(o) }); o += sz; } return out; };
+      const top = kids(0, u8.length);
+      const moov = top.find((b) => b.t === 'moov');
+      if (!moov) return blob;
+      const mk = kids(moov.o + 8, moov.o + moov.sz);
+      const mvhd = mk.find((b) => b.t === 'mvhd');
+      if (!mvhd) return blob;
+      const v1 = u8[mvhd.o + 8] === 1;
+      const ts = dv.getUint32(mvhd.o + (v1 ? 28 : 20));
+      const units = Math.round(dur * ts);
+      const setDur = (off, big) => { if (big) { dv.setUint32(off, Math.floor(units / 4294967296)); dv.setUint32(off + 4, units >>> 0); } else dv.setUint32(off, Math.min(units, 0xFFFFFFFF)); };
+      setDur(mvhd.o + (v1 ? 32 : 24), v1);
+      for (const tr of mk.filter((b) => b.t === 'trak')) {
+        const tk = kids(tr.o + 8, tr.o + tr.sz);
+        const tkhd = tk.find((b) => b.t === 'tkhd');
+        if (tkhd) { const tv1 = u8[tkhd.o + 8] === 1; setDur(tkhd.o + (tv1 ? 36 : 28), tv1); }
+        const mdia = tk.find((b) => b.t === 'mdia');
+        if (mdia) {
+          const mdhd = kids(mdia.o + 8, mdia.o + mdia.sz).find((b) => b.t === 'mdhd');
+          if (mdhd) {
+            const mv1 = u8[mdhd.o + 8] === 1, mts = dv.getUint32(mdhd.o + (mv1 ? 28 : 20)), mu = Math.round(dur * mts);
+            if (mv1) { dv.setUint32(mdhd.o + 32, Math.floor(mu / 4294967296)); dv.setUint32(mdhd.o + 36, mu >>> 0); } else dv.setUint32(mdhd.o + 24, Math.min(mu, 0xFFFFFFFF));
+          }
+        }
+      }
+      const mvex = mk.find((b) => b.t === 'mvex');
+      if (mvex) { const mehd = kids(mvex.o + 8, mvex.o + mvex.sz).find((b) => b.t === 'mehd'); if (mehd) setDur(mehd.o + 12, u8[mehd.o + 8] === 1); }
+      const head = u8;
+      return new Blob([head, blob.slice(headLen)], { type: blob.type });
+    } catch (e) { console.warn('fixMp4Duration', e); return blob; }
+  }
+
   // ------------------------------------------------------------ 錄影（分段放在記憶體，結束時組成一個檔）
   const REC = {};
   SC.recBegin = async () => { const sid = 'r' + Date.now(); REC[sid] = {}; return sid; };
@@ -125,7 +166,7 @@
     for (const [track, parts] of Object.entries(r)) {
       if (!parts.length) continue;
       const type = parts[0].type || 'video/webm';
-      const blob = new Blob(parts, { type });
+      const blob = await fixMp4Duration(new Blob(parts, { type }), dur);
       if (blob.size < 1024) continue;
       const e = /mp4/.test(type) ? '.mp4' : '.webm';
       out.tracks[track] = await addAsset(blob, track + '-' + sid + e, 'video', { dur });

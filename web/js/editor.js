@@ -29,6 +29,15 @@
     v.src = SC.mediaURL(id);
     v.addEventListener('seeked', () => { dirty = true; });
     v.addEventListener('loadeddata', () => { dirty = true; });
+    // iPhone／iPad（WebKit）：沒有播放過的影片不會解出畫面 → 靜音播一下再停，預覽才看得到
+    const prime = () => {
+      if (v.readyState >= 2 || E.playing || v._priming) return;
+      v._priming = true;
+      const m = v.muted; v.muted = true;
+      v.play().then(() => { if (!E.playing || (active && active.v !== v)) v.pause(); v.muted = m; v._priming = false; dirty = true; }).catch(() => { v.muted = m; v._priming = false; });
+    };
+    v.addEventListener('loadedmetadata', prime);
+    v.addEventListener('seeked', () => setTimeout(prime, 150));
     document.body.append(v);
     return (vids[id] = v);
   }
