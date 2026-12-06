@@ -121,8 +121,8 @@
   };
   // Mac 電腦（WKWebView／Safari，非 iPad）：WebKit 執行 MediaPipe 的 WebAssembly 會整個網頁當掉（Intel Mac 實測）
   // → 改用 TensorFlow.js（WebGL，不用 WebAssembly）跑同一款 MediaPipe 人像去背模型
-  V.useTF = () => /[?&]vbg=tf/.test(location.search) || SC.nativeRecorder === true ||
-    (/Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1) && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(navigator.userAgent));
+  V.macSafari = () => /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1) && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(navigator.userAgent);
+  V.useTF = () => /[?&]vbg=tf/.test(location.search) || SC.nativeRecorder === true || V.macSafari();
   // 兩種引擎都包成 run(畫面, 時間) → { data: 人像機率 Float32Array, w, h, ch（每像素幾個數）, k（人像在第幾個） }
   function loadScript(src) {
     return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('載入失敗：' + src)); document.head.append(s); });

@@ -67,7 +67,11 @@
     if (js) return js;
     if (!window.JASSUB) return null;
     js = new window.JASSUB(Object.assign({ canvas: subCv, subContent: await U.ass() }, {
-      workerUrl: abs('lib/jassub/jassub-worker.js'), wasmUrl: abs('lib/jassub/jassub-worker.wasm'), modernWasmUrl: abs('lib/jassub/jassub-worker-modern.wasm'), legacyWasmUrl: abs('lib/jassub/jassub-worker.wasm.js'),
+      // Intel Mac 電腦版（伺服器回報 jassub_js）：macOS WebKit 跑 libass 的 WebAssembly 會讓網頁程序當掉、畫面變白
+      // → 用 JASSUB 官方純 JavaScript 版（jassub-worker-js.js 先藏起 WebAssembly，自動改用 jassub-worker.wasm.js）
+      ...((SC.S.state && SC.S.state.jassub_js) || (SC.LOCAL && SC.VBG && SC.VBG.macSafari())   // 線上版在 Mac 的 Safari：分不出 Intel 晶片，一律用純 JS 版
+        ? { workerUrl: abs('lib/jassub/jassub-worker-js.js'), wasmUrl: abs('lib/jassub/LICENSE'), modernWasmUrl: abs('lib/jassub/LICENSE'), legacyWasmUrl: abs('lib/jassub/jassub-worker.wasm.js') }
+        : { workerUrl: abs('lib/jassub/jassub-worker.js'), wasmUrl: abs('lib/jassub/jassub-worker.wasm'), modernWasmUrl: abs('lib/jassub/jassub-worker-modern.wasm'), legacyWasmUrl: abs('lib/jassub/jassub-worker.wasm.js') }),
       availableFonts: { 'noto sans tc': abs(FONT[400]) }, fonts: [400, 700].map((w) => abs(FONT[w])), fallbackFont: 'noto sans tc', onDemandRender: false, targetFps: 30, useLocalFonts: false, prescaleHeightLimit: 1440,
     }));
     layout();
