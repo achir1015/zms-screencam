@@ -11,6 +11,13 @@ import sys
 import threading
 import time
 
+# 螢幕錄影時主視窗會縮小：不讓 WebView2 把背景網頁的計時器／畫面放慢（虛擬背景要每秒 30 張持續處理）
+if os.name == "nt":
+    _wv = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
+    _old = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "")
+    if "disable-renderer-backgrounding" not in _old:
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (_old + " " + _wv).strip()
+
 if not os.environ.get("SSL_CERT_FILE"):
     try:
         import certifi
@@ -33,6 +40,7 @@ FILE_TYPES = {
     "video": ("影片 (*.mp4;*.webm;*.mov;*.mkv;*.avi;*.wmv;*.m4v)", "所有檔案 (*.*)"),
     "audio": ("聲音 (*.mp3;*.wav;*.m4a;*.aac;*.ogg;*.flac;*.opus;*.wma)", "所有檔案 (*.*)"),
     "image": ("圖片 (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.webp)", "所有檔案 (*.*)"),
+    "bg": ("圖片或影片 (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.webp;*.mp4;*.webm;*.mov;*.m4v)", "所有檔案 (*.*)"),
     "sub": ("字幕 (*.srt;*.vtt;*.ass;*.ssa;*.txt)", "所有檔案 (*.*)"),
     "backup": ("資料庫備份 (*.sql.gz;*.sql)", "所有檔案 (*.*)"),
     "any": ("所有檔案 (*.*)",),

@@ -8,6 +8,7 @@
   const R = (SC.Rec = {});
   let cfg = { mode: 'screen', pid: null };
   let display = null, cam = null, mic = null, actx = null, meterT = null, crop = null, eng = null;
+  let vb = null, camOut = null;          // 虛擬背景（去背後的講師影像）
 
   // ================================================================ 錄影引擎（螢幕錄影與簡報錄影共用）
   function pickMime(video) {
@@ -112,7 +113,9 @@
     $('#rs-cam-circle').checked = p.camShape === 'circle';
     $('#rs-cam-pos').value = p.camPos || 'br';
     crop = null; $('#rs-crop').classList.add('hidden');
+    $('#rs-vbg').innerHTML = '';
     if (await R.isNative()) return setupNative(p);
+    $('#rs-vbg').append(SC.VBG.field((v) => { if (vb) SC.VBG.apply(vb, v); }));
     await listDevices(p);
     updatePreview();
   };
@@ -161,13 +164,16 @@
     await openCam(); await openMic();
   }
   async function openCam() {
+    if (vb) { vb.stop(); vb = null; }
+    camOut = null;
     if (cam) { cam.getTracks().forEach((t) => t.stop()); cam = null; }
     const id = $('#rs-cam').value;
     if (id) {
       try { cam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } }); } catch (e) { SC.toast('攝影機無法開啟：' + e.message, 'err'); }
     }
-    $('#rs-cam-pv').srcObject = cam;
-    if (cam) $('#rs-cam-pv').play().catch(() => 0);
+    if (cam) { const r = await SC.VBG.wrap(cam, true); vb = r.ctl; camOut = r.stream; }
+    $('#rs-cam-pv').srcObject = camOut;
+    if (camOut) $('#rs-cam-pv').play().catch(() => 0);
     updatePreview();
   }
   async function openMic() {
@@ -257,13 +263,14 @@
     };
   }
   function savePrefs() {
-    SC.savePref({ rec: { fps: +$('#rs-fps').value, q: $('#rs-q').value, sys: $('#rs-sys').checked, ns: $('#rs-ns').checked, cam: $('#rs-cam').value, mic: $('#rs-mic').value,
+    SC.savePref({ rec: { vbg: (S.pref.rec || {}).vbg, fps: +$('#rs-fps').value, q: $('#rs-q').value, sys: $('#rs-sys').checked, ns: $('#rs-ns').checked, cam: $('#rs-cam').value, mic: $('#rs-mic').value,
       camShape: $('#rs-cam-circle').checked ? 'circle' : 'rect', camPos: $('#rs-cam-pos').value } });
   }
   function cleanupSetup() {
     clearInterval(meterT);
+    if (vb) vb.stop();
     for (const s of [display, cam, mic]) if (s) s.getTracks().forEach((t) => t.stop());
-    display = cam = mic = null;
+    display = cam = mic = vb = camOut = null;
     $('#rs-screen-pv').srcObject = null; $('#rs-cam-pv').srcObject = null;
   }
   R.cleanup = cleanupSetup;
@@ -297,8 +304,9 @@
     savePrefs();
     const audio = R.mixAudio([mic, camMode ? null : display]);
     let main, camS = null, track;
-    if (camMode) { main = new MediaStream([...cam.getVideoTracks(), ...audio]); track = 'cam'; }
-    else { main = new MediaStream([...display.getVideoTracks(), ...audio]); camS = cam ? new MediaStream(cam.getVideoTracks()) : null; track = 'screen'; }
+    const cv = camOut || cam;
+    if (camMode) { main = new MediaStream([...cv.getVideoTracks(), ...audio]); track = 'cam'; }
+    else { main = new MediaStream([...display.getVideoTracks(), ...audio]); camS = cv ? new MediaStream(cv.getVideoTracks()) : null; track = 'screen'; }
     const st = (camMode ? cam : display).getVideoTracks()[0].getSettings();
     ctl = { camMode, track, srcW: st.width || 1920, srcH: st.height || 1080, surface: st.displaySurface || '', crop: !camMode && $('#rs-mode .on').dataset.v === 'area' ? crop : null, hasAudio: audio.length > 0, camShape: $('#rs-cam-circle').checked ? 'circle' : 'rect', camPos: $('#rs-cam-pos').value };
     if ($('#rs-countdown').checked) await R.countdown(3);
@@ -311,6 +319,7 @@
       if (!camMode) { SC.native.bar_open(SC.sid); SC.native.minimize(); }
     }
     SC.screen('recording');
+    $('#rc-vbg').classList.toggle('hidden', !vb);
     $('#rc-msg').textContent = camMode ? '講師錄影中…' : '錄影中…切換到要示範的畫面；錄好再按結束（F12）。';
     tick();
   };
@@ -346,6 +355,7 @@
   $('#rc-seg').addEventListener('click', R.segment);
   $('#rc-pause').addEventListener('click', () => R.pause());
   $('#rc-stop').addEventListener('click', () => R.stop());
+  $('#rc-vbg').addEventListener('click', () => { if (vb) SC.VBG.menu(vb); });
   R.stop = async function () {
     if (!eng || eng.stopping) return;
     eng.stopping = true;

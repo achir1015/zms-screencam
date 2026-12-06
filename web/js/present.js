@@ -8,7 +8,7 @@
   const P = (SC.Present = {});
   const cv = $('#pr-canvas'), ctx = cv.getContext('2d');
   let deck = null, idx = 0, imgs = [], ink = {}, tool = 'none', color = '#ff2d2d', board = false, boardInk = [];
-  let eng = null, cam = null, mic = null, laser = null, drawT = null, info = null, escAt = 0, pid = null;
+  let eng = null, vb = null, camOut = null, cam = null, mic = null, laser = null, drawT = null, info = null, escAt = 0, pid = null;
 
   // ================================================================ 選簡報 → 轉成投影片
   P.chooseDeck = async function (forPid) {
@@ -83,11 +83,11 @@
     const penOn = h('input', { type: 'checkbox', checked: !!p.penOnStart });
     const ok = await SC.dialog({ title: '📊 簡報錄影：' + deck.name + '（' + deck.slides.length + ' 張）', width: '720px',
       body: h('div', {}, thumbs, h('label', { class: 'fld' }, '從第幾張開始', startSel), h('div', { class: 'row' }, h('label', { class: 'fld' }, '攝影機（講師影像）', camSel), h('label', { class: 'fld' }, '麥克風', micSel)),
-        h('label', { class: 'inline' }, cd, '開始前倒數 3 秒'), h('label', { class: 'inline', style: { marginLeft: '16px' } }, penOn, '一開始就用畫筆'),
+        SC.VBG.field(), h('label', { class: 'inline' }, cd, '開始前倒數 3 秒'), h('label', { class: 'inline', style: { marginLeft: '16px' } }, penOn, '一開始就用畫筆'),
         h('p', { class: 'hint' }, '放映中：→／空白鍵 下一張、← 上一張、P 畫筆、H 螢光筆、L 雷射筆、E 橡皮擦、C 清除、W 白板、Esc 按兩次結束。換投影片會自動建立索引。')),
       buttons: [{ label: '取消', value: false }, { label: '● 開始放映並錄影', primary: true, value: true }] });
     if (!ok) { deck = null; return; }
-    SC.savePref({ rec: Object.assign({}, p, { cam: camSel.value, mic: micSel.value, penOnStart: penOn.checked }) });
+    SC.savePref({ rec: Object.assign({}, S.pref.rec || {}, { cam: camSel.value, mic: micSel.value, penOnStart: penOn.checked }) });
     idx = +startSel.value;
     tool = penOn.checked ? 'pen' : 'none';
     return start(camSel.value, micSel.value, cd.checked);
@@ -104,18 +104,20 @@
       cv.width = W; cv.height = H;
       ink = {}; boardInk = []; board = false;
       if (camId && !SC.nativeRecorder) cam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: camId }, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
+      if (cam) { const r = await SC.VBG.wrap(cam, true); vb = r.ctl; camOut = r.stream; } else camOut = null;
       if (micId && !SC.nativeRecorder) mic = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: micId }, noiseSuppression: true, echoCancellation: true, autoGainControl: true } }).catch(() => null);
       b.close();
     } catch (e) { b.close(); throw e; }
     SC.screen('present');
-    $('#pr-cam').srcObject = cam; $('#pr-cam').classList.toggle('hidden', !cam); if (cam) $('#pr-cam').play().catch(() => 0);
+    $('#pr-cam').srcObject = camOut; $('#pr-cam').classList.toggle('hidden', !camOut); if (camOut) $('#pr-cam').play().catch(() => 0);
+    $('#pr-vbg').classList.toggle('hidden', !vb);
     try { await document.documentElement.requestFullscreen(); } catch (e) { SC.native && SC.native.toggle_fullscreen(); }
     setTool(tool);
     draw();
     if (countdown) await SC.Rec.countdown(3);
     const stream = cv.captureStream(30);
     const main = new MediaStream([...stream.getVideoTracks(), ...SC.Rec.mixAudio([mic])]);
-    eng = SC.Rec.Engine({ main, cam: cam ? new MediaStream(cam.getVideoTracks()) : null, mainTrack: 'canvas', quality: (S.pref.rec || {}).q || 'mid' });
+    eng = SC.Rec.Engine({ main, cam: camOut ? new MediaStream(camOut.getVideoTracks()) : null, mainTrack: 'canvas', quality: (S.pref.rec || {}).q || 'mid' });
     info = { srcW: cv.width, srcH: cv.height, hasAudio: !!mic || (SC.nativeRecorder && !!micId), firstTitle: title(idx), firstSlide: idx };
     await eng.start();
     if (SC.nativeRecorder && (camId || micId)) {          // Mac：攝影機與麥克風由電腦端錄，結束時合併
@@ -224,6 +226,9 @@
   $('#pr-board').addEventListener('click', toggleBoard);
   $('#pr-pause').addEventListener('click', () => { if (eng) { eng.pause(!eng.paused); $('#pr-pause').textContent = eng.paused ? '▶' : '⏸'; } });
   $('#pr-stop').addEventListener('click', () => stop());
+  // 放映中換虛擬背景（錄影不中斷）
+  async function vbgMenu() { if (vb && eng) await SC.VBG.menu(vb); }
+  $('#pr-vbg').addEventListener('click', vbgMenu);
   function clearInk() { if (board) boardInk = []; else ink[idx] = []; draw(); }
   function toggleBoard() {
     board = !board;
@@ -244,6 +249,7 @@
     else if (/^[eE]$/.test(k)) setTool('eraser');
     else if (/^[cC]$/.test(k)) clearInk();
     else if (/^[wW]$/.test(k)) toggleBoard();
+    else if (/^[bB]$/.test(k)) vbgMenu();
     else if (k === 'F12' && e.ctrlKey) { e.preventDefault(); $('#pr-pause').click(); }
     else if (k === 'F12') { e.preventDefault(); stop(); }
     else if (k === 'Escape') {
@@ -276,12 +282,13 @@
       const res = await SC.recEnd(eng.sid, null, eng.marks, dur);
       const marks = eng.marks;
       eng = null;
+      if (vb) vb.stop();
       for (const s of [cam, mic]) if (s) s.getTracks().forEach((t) => t.stop());
-      cam = mic = null;
+      cam = mic = vb = camOut = null;
       const slides = { deck: deck.slides };
       await SC.Rec.addToProject(res, marks, Object.assign({}, info, { kind: 'slides', name: deck.name, slides, pid }));
       deck = null;
-    } catch (e) { eng = null; SC.err(e); SC.gotoHome(); } finally { b.close(); }
+    } catch (e) { eng = null; if (vb) vb.stop(); vb = camOut = null; SC.err(e); SC.gotoHome(); } finally { b.close(); }
   }
 
   // 續錄（簡報教材）：用同一份投影片接著講

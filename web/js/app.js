@@ -317,7 +317,7 @@
       const inp = $('#file-input');
       inp.value = '';
       inp.multiple = !!multiple;
-      inp.accept = { slides: '.pptx,.ppt,.ppsx,.pps,.odp,.pdf,image/*', video: 'video/*', audio: 'audio/*', media: 'video/*,audio/*', image: 'image/*', sub: '.srt,.vtt,.ass,.ssa,.txt' }[kind] || '';
+      inp.accept = { slides: '.pptx,.ppt,.ppsx,.pps,.odp,.pdf,image/*', video: 'video/*', audio: 'audio/*', media: 'video/*,audio/*', image: 'image/*', bg: 'image/*,video/*', sub: '.srt,.vtt,.ass,.ssa,.txt' }[kind] || '';
       inp.onchange = () => res([...inp.files]);
       inp.click();
     });

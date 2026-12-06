@@ -83,6 +83,7 @@
         <label class="fld">攝影機<select id="rs-cam" class="inp"></select></label>
         <div class="row"><label class="inline"><input type="checkbox" id="rs-cam-circle"> 圓形</label>
           <label class="inline">位置 <select id="rs-cam-pos"><option value="br">右下</option><option value="bl">左下</option><option value="tr">右上</option><option value="tl">左上</option></select></label></div>
+        <div id="rs-vbg"></div>
         <label class="fld">麥克風<select id="rs-mic" class="inp"></select></label>
         <div class="row"><label class="inline"><input type="checkbox" id="rs-sys" checked> 錄電腦播放的聲音</label><label class="inline"><input type="checkbox" id="rs-ns" checked> 降低雜音</label></div>
       </section>
@@ -121,6 +122,7 @@
     <input type="color" id="pr-color" value="#ff2d2d" title="畫筆顏色">
     <button class="pb" id="pr-clear" title="清除這張的筆跡（C）">🗑</button>
     <button class="pb" id="pr-board" title="白板（W）">⬜</button>
+    <button class="pb hidden" id="pr-vbg" title="虛擬背景（講師影像換背景，B）">🖼</button>
     <span class="sep"></span>
     <button class="pb" id="pr-pause" title="暫停／繼續（Ctrl＋F12）">⏸</button>
     <button class="pb stop" id="pr-stop" title="結束錄影（Esc 兩次、F12）">■ 結束</button>
@@ -138,6 +140,7 @@
     <div class="row rc-acts">
       <button class="btn big" id="rc-seg" title="F9">✂ 分段</button>
       <button class="btn big" id="rc-pause" title="Ctrl＋F12">⏸ 暫停</button>
+      <button class="btn big hidden" id="rc-vbg" title="講師影像換背景（錄影不中斷）">🖼 背景</button>
       <button class="btn danger big" id="rc-stop" title="F12">■ 結束錄影</button>
     </div>
   </div>
@@ -218,6 +221,7 @@
 <script src="js/templater.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/app.js"></script>
+<script src="js/vbg.js"></script>
 <script src="js/recorder.js"></script>
 <script src="js/present.js"></script>
 <script src="js/notes.js"></script>
