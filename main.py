@@ -47,6 +47,22 @@ FILE_TYPES = {
 }
 
 
+def mac_allow_media():
+    """macOS：網頁（WKWebView）要用攝影機／麥克風時直接允許（App 本身的相機權限仍由系統詢問）。
+    pywebview 沒有實作這個 WKUIDelegate 方法，不加的話 WebKit 會每次跳出詢問或拒絕。"""
+    try:
+        import objc
+        from webview.platforms import cocoa
+
+        def grant(self, webview_, origin, frame, media_type, decision):
+            decision(1)                                 # WKPermissionDecisionGrant
+        objc.classAddMethods(cocoa.BrowserView.BrowserDelegate, [objc.selector(
+            grant, selector=b"webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:",
+            signature=b"v@:@@@q@?")])
+    except Exception as e:                              # 舊版 macOS／pyobjc：退回 FFmpeg 錄攝影機
+        print("mac_allow_media:", e)
+
+
 class NativeApi:
     """給畫面呼叫的電腦功能：選檔、檔案總管、全螢幕、游標軌跡、熱鍵、浮動工具列、畫筆／白板層。"""
 
@@ -331,6 +347,8 @@ def run_desktop():
     server.STATE["native"] = api
     server.STATE["quit"] = lambda: win.destroy()
     win.events.loaded += lambda: native_win.allow_media_permissions(win)
+    if sys.platform == "darwin":
+        mac_allow_media()
 
     def on_closed():
         # 關閉視窗＝停止所有工作（錄影、語音辨識、匯出）與資料庫

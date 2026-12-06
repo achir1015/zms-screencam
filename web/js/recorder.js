@@ -8,7 +8,7 @@
   const R = (SC.Rec = {});
   let cfg = { mode: 'screen', pid: null };
   let display = null, cam = null, mic = null, actx = null, meterT = null, crop = null, eng = null;
-  let vb = null, camOut = null;          // 虛擬背景（去背後的講師影像）
+  let vb = null, camOut = null, weng = null;   // 虛擬背景（去背後的講師影像）；weng＝Mac 版另外用網頁錄講師影像
 
   // ================================================================ 錄影引擎（螢幕錄影與簡報錄影共用）
   function pickMime(video) {
@@ -37,8 +37,8 @@
       self.recs.push(mr);
       return mr;
     }
-    self.start = async function () {
-      self.sid = await SC.recBegin();
+    self.start = async function (sid) {
+      self.sid = sid || await SC.recBegin();
       rec(o.main, o.mainTrack || 'screen', true);
       if (o.cam) rec(o.cam, 'cam', true);
       self.t0 = performance.now();
@@ -72,7 +72,21 @@
       try { SC.nativeRecorder = !!(SC.native && !SC.LOCAL && SC.native.native_recorder && await SC.native.native_recorder()); } catch (e) { SC.nativeRecorder = false; }
     }
     if (SC.nativeRecorder && !R.nativeDevices) { try { R.nativeDevices = await SC.native.nrec_devices(); } catch (e) { R.nativeDevices = []; } }
+    if (SC.nativeRecorder && SC.webCam === undefined) await R.probeWebCam();
     return SC.nativeRecorder;
+  };
+  // Mac 電腦版：網頁（WKWebView）能不能直接開攝影機？能的話講師影像改由網頁錄（才能換虛擬背景、即時預覽）
+  R.webDevices = [];
+  R.probeWebCam = async function () {
+    SC.webCam = false;
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return false;
+      const s = await Promise.race([navigator.mediaDevices.getUserMedia({ video: true }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
+      s.getTracks().forEach((t) => t.stop());
+      R.webDevices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      SC.webCam = R.webDevices.length > 0;
+    } catch (e) { console.warn('網頁攝影機不能用，改用 FFmpeg 錄', e); }
+    return SC.webCam;
   };
   // 和 R.Engine 一樣的介面，但錄影由電腦端的 FFmpeg 做
   R.NativeEngine = function (opt) {
@@ -131,19 +145,23 @@
     camSel.innerHTML = ''; micSel.innerHTML = '';
     camSel.append(h('option', { value: '' }, '（不錄講師影像）'));
     micSel.append(h('option', { value: '' }, '（不錄麥克風）'));
-    cams.forEach((d) => camSel.append(h('option', { value: d.index }, d.name)));
+    if (SC.webCam) R.webDevices.forEach((d, i) => camSel.append(h('option', { value: d.deviceId }, d.label || '攝影機 ' + (i + 1))));
+    else cams.forEach((d) => camSel.append(h('option', { value: d.index }, d.name)));
     mics.forEach((d) => micSel.append(h('option', { value: d.index }, d.name)));
     const has = (sel, v) => [...sel.options].some((x) => x.value === String(v));
-    camSel.value = p.ncam !== undefined && has(camSel, p.ncam) ? String(p.ncam) : (camSel.options[1] ? camSel.options[1].value : '');
+    const pc = SC.webCam ? p.cam : p.ncam;
+    camSel.value = pc !== undefined && has(camSel, pc) ? String(pc) : (camSel.options[1] ? camSel.options[1].value : '');
     micSel.value = p.nmic !== undefined && has(micSel, p.nmic) ? String(p.nmic) : (micSel.options[1] ? micSel.options[1].value : '');
     $('#rs-sys').closest('label').style.display = 'none';
     $('#rs-cur-track').closest('.row').style.display = 'none';
     $('#rs-keys').textContent = '錄影時程式會縮小，上方的小工具列可以分段、暫停、結束。第一次錄影時 macOS 會詢問螢幕錄影、相機、麥克風權限。';
     $('#rs-keys').style.display = '';
     $('#rs-empty').style.display = '';
-    $('#rs-empty').textContent = cfg.mode === 'camera' ? 'Mac 版直接用攝影機錄影：選好攝影機與麥克風後按「開始錄影」' : 'Mac 版直接錄整個螢幕：選好螢幕、攝影機、麥克風後按「開始錄影」';
+    $('#rs-empty').textContent = nativeMsg();
     $('#rs-vu').style.width = '0'; $('#rs-vu-txt').textContent = '';
+    if (SC.webCam) { $('#rs-vbg').append(SC.VBG.field((v) => { if (vb) SC.VBG.apply(vb, v); })); return openCam(); }
   }
+  const nativeMsg = () => cfg.mode === 'camera' ? 'Mac 版直接用攝影機錄影：選好攝影機與麥克風後按「開始錄影」' : 'Mac 版直接錄整個螢幕：選好螢幕、攝影機、麥克風後按「開始錄影」';
   async function listDevices(p) {
     let devs = [];
     try {
@@ -164,6 +182,7 @@
     await openCam(); await openMic();
   }
   async function openCam() {
+    if (SC.nativeRecorder && !SC.webCam) return;
     if (vb) { vb.stop(); vb = null; }
     camOut = null;
     if (cam) { cam.getTracks().forEach((t) => t.stop()); cam = null; }
@@ -226,7 +245,7 @@
   function updatePreview() {
     const camMode = cfg.mode === 'camera';
     $('#rs-empty').style.display = (camMode ? cam : display) ? 'none' : '';
-    $('#rs-empty').textContent = camMode ? '請選擇攝影機' : '按「選擇錄影畫面」挑整個螢幕或某個視窗';
+    $('#rs-empty').textContent = SC.nativeRecorder ? nativeMsg() : camMode ? '請選擇攝影機' : '按「選擇錄影畫面」挑整個螢幕或某個視窗';
     const cv = $('#rs-cam-pv');
     cv.className = camMode ? 'full' : ('pip ' + $('#rs-cam-pos').value + ($('#rs-cam-circle').checked ? ' circle' : ''));
     cv.style.display = cam ? '' : 'none';
@@ -326,14 +345,27 @@
   async function startNative() {
     const camMode = cfg.mode === 'camera';
     const v = (id) => ($(id).value === '' ? null : +$(id).value);
-    const o = { mode: camMode ? 'camera' : 'screen', screen: camMode ? null : v('#rs-screen'), cam: v('#rs-cam'), mic: v('#rs-mic'), fps: +$('#rs-fps').value };
-    if (camMode && o.cam === null) return SC.toast('請先選擇攝影機', 'err');
+    const web = !!(SC.webCam && camOut);          // 講師影像由網頁錄（含虛擬背景）
+    const o = { mode: camMode ? 'camera' : 'screen', screen: camMode ? null : v('#rs-screen'), cam: web ? null : v('#rs-cam'), mic: v('#rs-mic'), fps: +$('#rs-fps').value };
+    if (web && camMode) o.mode = 'slides';         // 只用 FFmpeg 錄麥克風（audio.m4a），結束時合併進講師影像
+    if (camMode && o.cam === null && !web) return SC.toast('請先選擇攝影機', 'err');
     if (!camMode && o.screen === null) return SC.toast('找不到可以錄的螢幕', 'err');
-    SC.savePref({ rec: Object.assign({}, S.pref.rec || {}, { fps: o.fps, q: $('#rs-q').value, ncam: o.cam, nmic: o.mic, camShape: $('#rs-cam-circle').checked ? 'circle' : 'rect', camPos: $('#rs-cam-pos').value }) });
+    SC.savePref({ rec: Object.assign({}, S.pref.rec || {}, web ? { cam: $('#rs-cam').value } : { ncam: o.cam }, { fps: o.fps, q: $('#rs-q').value, nmic: o.mic, camShape: $('#rs-cam-circle').checked ? 'circle' : 'rect', camPos: $('#rs-cam-pos').value }) });
     ctl = { camMode, track: camMode ? 'cam' : 'screen', srcW: 0, srcH: 0, surface: 'monitor', crop: null, hasAudio: o.mic !== null, camShape: $('#rs-cam-circle').checked ? 'circle' : 'rect', camPos: $('#rs-cam-pos').value };
     if ($('#rs-countdown').checked) await R.countdown(3);
     eng = R.NativeEngine(o);
-    try { await eng.start(); } catch (e) { eng = null; return SC.err(e); }
+    weng = null;
+    try {
+      const sid = await SC.recBegin();
+      if (web) { weng = R.Engine({ main: new MediaStream(camOut.getVideoTracks()), mainTrack: 'cam', quality: $('#rs-q').value }); await weng.start(sid); }
+      if (!(web && camMode && o.mic === null)) await eng.start(sid); else { eng.sid = sid; eng.t0 = performance.now(); }
+      if (weng) {
+        const p0 = eng.pause.bind(eng), s0 = eng.stop.bind(eng), we = weng;
+        eng.pause = (on) => { p0(on); we.pause(on); };
+        eng.stop = async () => { await s0(); await we.stop(); return eng; };
+      }
+    } catch (e) { if (weng) weng.abort(); weng = null; eng = null; return SC.err(e); }
+    $('#rc-vbg').classList.toggle('hidden', !vb);
     if (!camMode) { SC.native.bar_open(SC.sid); SC.native.minimize(); }
     SC.screen('recording');
     $('#rc-msg').textContent = camMode ? '講師錄影中…' : '錄影中…切換到要示範的畫面；錄好再按結束。';

@@ -71,7 +71,8 @@
     const p = S.pref.rec || {};
     let devs = [];
     const nat = SC.Rec.isNative ? await SC.Rec.isNative() : false;
-    if (nat) devs = (SC.Rec.nativeDevices || []).filter((d) => !d.screen).map((d) => ({ kind: d.type === 'video' ? 'videoinput' : 'audioinput', deviceId: String(d.index), label: d.name }));
+    if (nat) devs = (SC.Rec.nativeDevices || []).filter((d) => !d.screen && !(SC.webCam && d.type === 'video')).map((d) => ({ kind: d.type === 'video' ? 'videoinput' : 'audioinput', deviceId: String(d.index), label: d.name }))
+      .concat(SC.webCam ? SC.Rec.webDevices.map((d) => ({ kind: 'videoinput', deviceId: d.deviceId, label: d.label })) : []);
     else try { const t = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null)); if (t) t.getTracks().forEach((x) => x.stop()); devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) { /* */ }
     const camSel = h('select', { class: 'inp' }, h('option', { value: '' }, '（不錄講師影像）'), devs.filter((d) => d.kind === 'videoinput').map((d, i) => h('option', { value: d.deviceId }, d.label || '攝影機 ' + (i + 1))));
     const micSel = h('select', { class: 'inp' }, h('option', { value: '' }, '（不錄聲音）'), devs.filter((d) => d.kind === 'audioinput').map((d, i) => h('option', { value: d.deviceId }, d.label || '麥克風 ' + (i + 1))));
@@ -103,7 +104,7 @@
       const W = 1920, H = first ? Math.round(1920 * first.naturalHeight / first.naturalWidth / 2) * 2 : 1080;
       cv.width = W; cv.height = H;
       ink = {}; boardInk = []; board = false;
-      if (camId && !SC.nativeRecorder) cam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: camId }, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
+      if (camId && (!SC.nativeRecorder || SC.webCam)) cam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: camId }, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
       if (cam) { const r = await SC.VBG.wrap(cam, true); vb = r.ctl; camOut = r.stream; } else camOut = null;
       if (micId && !SC.nativeRecorder) mic = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: micId }, noiseSuppression: true, echoCancellation: true, autoGainControl: true } }).catch(() => null);
       b.close();
@@ -120,8 +121,9 @@
     eng = SC.Rec.Engine({ main, cam: camOut ? new MediaStream(camOut.getVideoTracks()) : null, mainTrack: 'canvas', quality: (S.pref.rec || {}).q || 'mid' });
     info = { srcW: cv.width, srcH: cv.height, hasAudio: !!mic || (SC.nativeRecorder && !!micId), firstTitle: title(idx), firstSlide: idx };
     await eng.start();
-    if (SC.nativeRecorder && (camId || micId)) {          // Mac：攝影機與麥克風由電腦端錄，結束時合併
-      try { await SC.native.nrec_start(eng.sid, { mode: 'slides', cam: camId === '' ? null : +camId, mic: micId === '' ? null : +micId }); } catch (e) { SC.err(e); }
+    const natCam = SC.nativeRecorder && !SC.webCam && camId;   // Mac：網頁開不了攝影機時才由電腦端錄
+    if (SC.nativeRecorder && (natCam || micId)) {          // Mac：麥克風（與攝影機）由電腦端錄，結束時合併
+      try { await SC.native.nrec_start(eng.sid, { mode: 'slides', cam: natCam ? +camId : null, mic: micId === '' ? null : +micId }); } catch (e) { SC.err(e); }
       const p0 = eng.pause.bind(eng);
       eng.pause = (on) => { p0(on); SC.native.nrec_pause(on); };
     }

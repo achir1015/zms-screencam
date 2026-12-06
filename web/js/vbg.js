@@ -20,7 +20,7 @@
     { id: 'snow', name: '飄雪（動畫）', kind: 'anim' },
     { id: 'custom', name: '自選圖片／影片', kind: 'custom' },
   ];
-  V.available = () => !SC.nativeRecorder;      // Mac 電腦版的攝影機由系統錄，不經過網頁
+  V.available = () => !SC.nativeRecorder || SC.webCam === true;   // Mac 電腦版：網頁能開攝影機才行（不行時退回 FFmpeg 錄）
 
   // ------------------------------------------------------------ 背景畫法（同一套畫在縮圖與真正的背景上）
   const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -252,7 +252,7 @@
   V.field = function (onChange) {
     const v = V.pref();
     const wrap = h('div', { class: 'fld vbg-fld' }, h('div', { class: 'vbg-title' }, '🖼 虛擬背景（AI 去背，講師影像換背景）'));
-    if (!V.available()) { wrap.append(h('p', { class: 'hint' }, 'Mac 電腦版的攝影機由系統直接錄，暫時不能換背景；請用 Windows 版、線上版或手機版。')); return wrap; }
+    if (!V.available()) { wrap.append(h('p', { class: 'hint' }, '這台 Mac 的程式畫面沒辦法直接開攝影機（改由系統錄），所以不能換背景；請到「系統設定 → 隱私權與安全性 → 相機」允許本程式後重新開啟。')); return wrap; }
     wrap.append(V.picker(v.id, (id, url, type, asset) => {
       const nv = { id, asset: id === 'custom' ? asset : v.asset, type: id === 'custom' ? type : v.type };
       Object.assign(v, nv); V.save(v); onChange && onChange(v);

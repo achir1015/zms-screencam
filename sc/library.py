@@ -247,7 +247,8 @@ class Library(Base):
         out = {"tracks": {}, "cursor": None, "marks": marks or []}
         # macOS 電腦版：麥克風另外錄成 audio.m4a（畫面由網頁畫布錄）→ 合併進主畫面
         aud = os.path.join(d, "audio.m4a")
-        main_src = next((os.path.join(d, t + e) for t in ("canvas", "screen") for e in (".webm", ".mkv", ".mp4")
+        # （講師錄影時主畫面就是 cam：Mac 版講師影像由網頁錄、麥克風由 FFmpeg 錄）
+        main_src = next((os.path.join(d, t + e) for t in ("canvas", "screen", "cam") for e in (".webm", ".mkv", ".mp4")
                          if os.path.isfile(os.path.join(d, t + e))), None)
         if os.path.isfile(aud) and os.path.getsize(aud) > 1024 and main_src:
             merged = os.path.join(d, "merged.mkv")
