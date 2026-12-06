@@ -115,17 +115,55 @@
   let segP = null;
   V.load = function () {
     if (segP) return segP;
-    segP = (async () => {
+    segP = (V.useTF() ? loadTF() : loadMP());
+    segP.catch(() => { segP = null; });
+    return segP;
+  };
+  // Mac 電腦（WKWebView／Safari，非 iPad）：WebKit 執行 MediaPipe 的 WebAssembly 會整個網頁當掉（Intel Mac 實測）
+  // → 改用 TensorFlow.js（WebGL，不用 WebAssembly）跑同一款 MediaPipe 人像去背模型
+  V.useTF = () => /[?&]vbg=tf/.test(location.search) || SC.nativeRecorder === true ||
+    (/Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1) && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(navigator.userAgent));
+  // 兩種引擎都包成 run(畫面, 時間) → { data: 人像機率 Float32Array, w, h, ch（每像素幾個數）, k（人像在第幾個） }
+  function loadScript(src) {
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('載入失敗：' + src)); document.head.append(s); });
+  }
+  async function loadTF() {
+    if (!window.tf) await loadScript(abs('lib/tfjs/tf.min.js'));
+    const tf = window.tf;
+    try { await tf.setBackend('webgl'); } catch (e) { /* 用預設 */ }
+    await tf.ready();
+    const model = await tf.loadGraphModel(abs('lib/tfjs/model/model.json'));
+    tf.tidy(() => model.predict(tf.zeros([1, 256, 256, 3])));         // 先暖機（編譯顯示卡程式）
+    return {
+      kind: 'tfjs', size: [256, 256],
+      async run(src) {
+        const out = tf.tidy(() => model.predict(tf.image.resizeBilinear(tf.browser.fromPixels(src), [256, 256]).toFloat().div(255).expandDims(0)));
+        const data = await out.data(); out.dispose();
+        return { data, w: 256, h: 256, ch: 2, k: 1 };
+      },
+    };
+  }
+  async function loadMP() {
+    {
       const vision = await import(abs('lib/mediapipe/vision_bundle.mjs'));
       const files = await vision.FilesetResolver.forVisionTasks(abs('lib/mediapipe/wasm'));
       const make = (delegate) => vision.ImageSegmenter.createFromOptions(files, {
         baseOptions: { modelAssetPath: abs('lib/mediapipe/selfie_segmenter.tflite'), delegate },
         runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true });
-      try { return await make('GPU'); } catch (e) { console.warn('VBG GPU 失敗，改用 CPU', e); return await make('CPU'); }
-    })();
-    segP.catch(() => { segP = null; });
-    return segP;
-  };
+      let seg;
+      try { seg = await make('GPU'); } catch (e) { console.warn('VBG GPU 失敗，改用 CPU', e); seg = await make('CPU'); }
+      return {
+        kind: 'mediapipe',
+        async run(src, now) {
+          const res = seg.segmentForVideo(src, now);
+          const m = res.confidenceMasks && res.confidenceMasks[0];
+          const data = m ? m.getAsFloat32Array().slice() : null;
+          res.close && res.close();
+          return data && { data, w: src.width, h: src.height, ch: 1, k: 0 };
+        },
+      };
+    }
+  }
 
   // ------------------------------------------------------------ 處理攝影機串流
   // V.start(攝影機串流, 背景代號, {custom: 圖片或影片網址}) → { stream, setBg(id, customUrl), stop() }
@@ -147,7 +185,23 @@
     const sctx = small.getContext('2d', { willReadFrequently: true });
     const maskCv = document.createElement('canvas'); maskCv.width = SW; maskCv.height = SH;
     const mctx = maskCv.getContext('2d');
-    const maskImg = mctx.createImageData(SW, SH);
+    let maskImg = mctx.createImageData(SW, SH), busy = false;
+    // 算遮罩（不卡畫面：上一張還沒算完就先用舊遮罩合成）
+    async function updateMask(now) {
+      if (busy) return;
+      busy = true;
+      try {
+        sctx.drawImage(video, 0, 0, SW, SH);
+        const r = await seg.run(small, now);
+        if (r) {
+          if (maskCv.width !== r.w || maskCv.height !== r.h) { maskCv.width = r.w; maskCv.height = r.h; maskImg = mctx.createImageData(r.w, r.h); }
+          const f = r.data, d = maskImg.data, n = r.w * r.h;
+          for (let i = 0, j = 3, q = r.k; i < n; i++, j += 4, q += r.ch) { const v = (f[q] - 0.35) * 3.3; d[j] = v <= 0 ? 0 : v >= 1 ? 255 : v * 255; }
+          mctx.putImageData(maskImg, 0, 0);
+        }
+      } catch (e) { console.warn('VBG', e); }
+      busy = false;
+    }
     let id = bgId || 'blur', custom = null, running = true, last = -1, t0 = performance.now();
     function setCustom(url) {
       custom = null;
@@ -165,17 +219,7 @@
         const t = (now - t0) / 1000;
         if (id === 'none') { ctx.drawImage(video, 0, 0, W, H); }
         else {
-          try {
-            sctx.drawImage(video, 0, 0, SW, SH);
-            const res = seg.segmentForVideo(small, now);
-            const m = res.confidenceMasks && res.confidenceMasks[0];
-            if (m) {
-              const f = m.getAsFloat32Array(), d = maskImg.data;
-              for (let i = 0, j = 3; i < f.length; i++, j += 4) { const v = (f[i] - 0.35) * 3.3; d[j] = v <= 0 ? 0 : v >= 1 ? 255 : v * 255; }
-              mctx.putImageData(maskImg, 0, 0);
-              res.close && res.close();
-            }
-          } catch (e) { console.warn('VBG', e); }
+          updateMask(now);
           drawBg(ctx, id, W, H, t, video, custom);
           pctx.globalCompositeOperation = 'copy';
           pctx.drawImage(video, 0, 0, W, H);

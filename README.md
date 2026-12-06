@@ -41,4 +41,4 @@ py -3.12 -m venv .venv
 
 ## 授權
 
-程式碼 MIT。內附 JASSUB（libass，MIT／ISC）、pdf.js（Apache-2.0）、Noto Sans TC（OFL）。虛擬背景用 MediaPipe Tasks Vision 與 selfie_segmenter 模型（Apache-2.0，在本機執行、不上傳）；背景照片取自 Wikimedia Commons（CC0／公共領域，見 web/assets/vbg/credits.json）。
+程式碼 MIT。內附 JASSUB（libass，MIT／ISC）、pdf.js（Apache-2.0）、Noto Sans TC（OFL）。虛擬背景用 MediaPipe Tasks Vision 與 selfie_segmenter 模型；Mac 電腦改用 TensorFlow.js（WebGL）跑 MediaPipe 人像去背 TF.js 模型（皆 Apache-2.0，在本機執行、不上傳）；背景照片取自 Wikimedia Commons（CC0／公共領域，見 web/assets/vbg/credits.json）。
